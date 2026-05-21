@@ -45,10 +45,28 @@ ConfigurationManagerExtended::ConfigurationManagerExtended(std::shared_ptr<dykno
 void ConfigurationManagerExtended::set_quality_spec(unsigned int env_id, QualitySpec spec)
 {
   quality_specs_[env_id].push_back(std::move(spec));
+  
+  auto & env_list = target_to_envs_[spec.target_label];
+  // Prevent duplicate env_ids if the same target is added twice to the same env
+  if (std::find(env_list.begin(), env_list.end(), env_id) == env_list.end()) {
+    env_list.push_back(env_id);
+  }
 }
 
 void ConfigurationManagerExtended::clear_quality_specs(unsigned int env_id)
 {
+  if (quality_specs_.find(env_id) != quality_specs_.end()) {
+    for (const auto & spec : quality_specs_[env_id]) {
+      auto & env_list = target_to_envs_[spec.target_label];
+      
+      // Remove this env_id from the routing list
+      env_list.erase(
+        std::remove(env_list.begin(), env_list.end(), env_id), 
+        env_list.end()
+      );
+    }
+  }
+
   quality_specs_.erase(env_id);
 }
 
@@ -124,9 +142,34 @@ void ConfigurationManagerExtended::trigger_repair_all()
   }
 }
 
+/**
+ * @brief Central callback for all Quality of Information (QoI) observations.
+ * * @details 
+ * **Architectural Design: Single-Topic Multiplexing**
+ * All quality metrics are routed through a single ROS 2 topic (`/quality_observations`) 
+ * rather than demultiplexing via dedicated topics per target. This design choice:
+ * 1. Eliminates severe DDS middleware overhead (discovery, endpoint creation, 
+ * and memory pool allocation) associated with "topic explosion."
+ * 2. Trades expensive network-level middleware routing for lightning-fast CPU routing.
+ * 3. Maximizes system observability (a single `ros2 bag record` captures the 
+ * entire QoI state of the system for post-mission analysis).
+ * * **Implementation: O(1) Fast Routing**
+ * To prevent CPU bottlenecks at massive scale (e.g., orchestrating hundreds of 
+ * environments and targets), incoming messages bypass standard nested-loop evaluation. 
+ * Instead, the `target_label` is queried against an O(1) `std::unordered_map` index 
+ * (`target_to_envs_`). If no environment is actively tracking the target, the message 
+ * is instantly dropped before the internal C++ observation struct is even allocated.
+ * * @param msg The shared pointer to the incoming Quality message.
+ */
 void ConfigurationManagerExtended::on_quality_observation(
   const dyknow_qoi_interfaces::msg::Quality::SharedPtr & msg)
 {
+  auto it = target_to_envs_.find(msg->target_label);
+  
+  if (it == target_to_envs_.end() || it->second.empty()) {
+    return; // Fast-fail: nobody is listening to this target. Drop the message.
+  }
+
   QualityObservation obs;
   obs.target_label = msg->target_label;
   obs.measured_latency_ms = msg->latency_mean_ms;
@@ -137,14 +180,8 @@ void ConfigurationManagerExtended::on_quality_observation(
   obs.accuracy_stddev = msg->accuracy_stddev;
   obs.timestamp = rclcpp::Time(msg->stamp);
 
-  // Route to every environment that has a matching QualitySpec.
-  for (auto & [env_id, specs] : quality_specs_) {
-    for (const auto & qs : specs) {
-      if (qs.target_label == obs.target_label) {
-        update_quality_observation(env_id, obs);
-        break;
-      }
-    }
+  for (unsigned int env_id : it->second) {
+    update_quality_observation(env_id, obs);
   }
 }
 

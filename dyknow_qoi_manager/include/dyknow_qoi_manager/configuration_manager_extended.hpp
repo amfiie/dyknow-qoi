@@ -2,6 +2,8 @@
 
 #include <map>
 #include <rclcpp/rclcpp.hpp>
+#include <unordered_map>
+#include <algorithm>
 
 #include "configuration_planner_base.hpp"
 #include "dyknow_manager/configuration_manager.hpp"
@@ -33,7 +35,7 @@ private:
   std::unique_ptr<ConfigurationPlannerBase> quality_planner_;
   std::map<unsigned int, EpisodeState> episode_states_;
   std::map<unsigned int, std::vector<QualitySpec>> quality_specs_;
-
+  std::unordered_map<std::string, std::vector<unsigned int>> target_to_envs_;
 };
 
 }  // namespace dyknow
