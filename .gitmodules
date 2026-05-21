@@ -1,0 +1,4 @@
+[submodule "external/dyknow"]
+	path = external/dyknow
+	url = https://gitlab.liu.se/dyknow/dyknow-ros2/dyknow.git
+	branch = quality-aware-planning

@@ -1,0 +1,6 @@
+.vscode
+
+# colcon build artifacts
+build/
+install/
+log/
