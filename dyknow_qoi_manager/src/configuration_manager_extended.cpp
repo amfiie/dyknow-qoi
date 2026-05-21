@@ -26,7 +26,6 @@ ConfigurationManagerExtended::ConfigurationManagerExtended(std::shared_ptr<dykno
     quality_planner_ = std::make_unique<ConfigurationPlannerCooldown>(nh, horizon);
     RCLCPP_INFO(nh->get_logger(), "Using cooldown planner");
   } else if (planner_type == "learned") {
-    continue;
     // quality_planner_ = std::make_unique<ConfigurationPlannerLearned>(nh);
     // RCLCPP_INFO(nh->get_logger(), "Using learned planner");
   } else {

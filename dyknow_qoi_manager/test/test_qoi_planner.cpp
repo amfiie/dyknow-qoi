@@ -302,7 +302,7 @@ TEST(ConfigurationPlannerCooldown, B4_SourceCUNotInDegradedAfterPersistentFailur
 
   planner.optimise(tg.targets, {spec}, tg.graph, tg.matrix, {}, state, 1);
 
-  const auto & degraded = planner.get_degraded(0);
+  const auto & degraded = state.degradation_overlay_.get_records();
   EXPECT_EQ(degraded.count("source"), 0u);   // source must NOT be degraded
 }
 
@@ -323,7 +323,7 @@ TEST(ConfigurationPlannerCooldown, B5_StrategyAExcludesCheapAndSelectsExp)
 
   Change c = planner.optimise(tg.targets, {spec}, tg.graph, tg.matrix, {}, state, 1);
 
-  const auto & degraded = planner.get_degraded(0);
+  const auto & degraded = state.degradation_overlay_.get_records();
   EXPECT_GT(degraded.count("cheap_proc"), 0u);  // cheap_proc was running → degraded
   EXPECT_EQ(degraded.count("source"), 0u);      // source (no inputs) is exempt
   EXPECT_GT(c.size(), 0);                        // exp_proc alternative was found
@@ -356,7 +356,7 @@ TEST(ConfigurationPlannerCooldown, B6_StrategyBClearsDegradedAndReturnsBestEffor
   Change c = planner.optimise(tg.targets, {spec}, tg.graph, tg.matrix, {}, state, 1);
 
   // No stale degraded state (nothing was running to mark degraded)
-  EXPECT_TRUE(planner.get_degraded(0).empty());
+  EXPECT_TRUE(state.degradation_overlay_.empty());
   // Best-effort plan was returned (source + cheap_proc from library)
   EXPECT_GT(c.size(), 0);
 }
@@ -396,7 +396,7 @@ TEST(ConfigurationPlannerCooldown, B7_KalmanAccumulatesAcrossEpisodes)
   inject_obs(state, spec, 0.2, 0.05, 1);
   planner.optimise(tg.targets, {spec}, tg.graph, tg.matrix, {}, state, 1);
 
-  const auto & degraded = planner.get_degraded(0);
+  const auto & degraded = state.degradation_overlay_.get_records();
   EXPECT_FALSE(degraded.empty());                 // persistent failure detected
   EXPECT_EQ(degraded.count("source"), 0u);        // source CU guard still valid
 }
@@ -426,7 +426,7 @@ TEST(ConfigurationPlannerCooldown, B8_CostOptimalRecoveryAfterQualityDrivenUpgra
     state.episode_count = 1;
     inject_obs(state, spec, 0.2, 0.05, 3);
     planner.optimise(tg.targets, {spec}, tg.graph, tg.matrix, {}, state, 1);
-    EXPECT_FALSE(planner.get_degraded(0).empty());  // cheap_proc degraded
+    EXPECT_FALSE(state.degradation_overlay_.empty());  // cheap_proc degraded
   }
 
   // Episode 2: system has switched to exp_proc, 8 good obs → quality recovered
@@ -439,7 +439,7 @@ TEST(ConfigurationPlannerCooldown, B8_CostOptimalRecoveryAfterQualityDrivenUpgra
 
     // was_degraded=true → fell through → upkeep model picks cheap_proc over exp_proc
     EXPECT_GT(c.size(), 0);                         // switch-back change issued
-    EXPECT_TRUE(planner.get_degraded(0).empty());   // degraded cleared on recovery
+    EXPECT_TRUE(state.degradation_overlay_.empty());   // degraded cleared on recovery
   }
 }
 

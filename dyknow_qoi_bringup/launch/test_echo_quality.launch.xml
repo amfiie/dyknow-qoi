@@ -3,8 +3,8 @@
   <!-- ── Launch arguments ───────────────────────────────────────────────────── -->
   <arg name="accuracy" default="0.9"
        description="Injected quality accuracy (0.9 = good → skip; 0.1 = bad → switch)"/>
-  <arg name="planner_type" default="RHO"
-       description="Planner to use: RHO | MCTS-RHO | L-RHO"/>
+  <arg name="planner_type" default="base"
+       description="Planner to use: base | cooldown | learned"/>
 
   <!-- ── Component container ───────────────────────────────────────────────────
        MUST be named "ComponentManager".

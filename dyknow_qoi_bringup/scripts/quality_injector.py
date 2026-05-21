@@ -29,7 +29,7 @@ Usage (launch argument)
 import rclpy
 from rclpy.node import Node
 
-from dyknow_quality_interfaces.msg import Quality
+from dyknow_qoi_interfaces.msg import Quality
 
 
 class QualityInjector(Node):

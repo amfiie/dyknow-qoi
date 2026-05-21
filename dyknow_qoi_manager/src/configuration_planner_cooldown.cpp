@@ -36,7 +36,7 @@ Change ConfigurationPlannerCooldown::optimise(
       targets, graph, matrix, protections, state, verbosity);
 
   // Step 5: Fallback if no healthy plan exists
-  if (best_change.empty()) {
+  if (best_change.size() == 0) {
     best_change = plan_fallback(
         targets, graph, matrix, protections, state, verbosity);
   }
@@ -160,7 +160,7 @@ void ConfigurationPlannerCooldown::update_quarantines(
 Change ConfigurationPlannerCooldown::plan_with_quarantines(
   const std::vector<TargetSpec> & targets, 
   const ComputationGraph & graph, 
-  const FeasibilityMatrix & matrix, 
+  const FeasibilityMatrix & /* matrix */, 
   const std::vector<std::string> & protections, 
   const EpisodeState & state, 
   unsigned int verbosity)
@@ -222,7 +222,14 @@ bool ConfigurationPlannerCooldown::is_persistently_failing(
     const auto & obs = state.observation_history[static_cast<std::size_t>(i)];
     if (obs.target_label != spec.target_label) continue; 
     
-    if (!obs.satisfies(spec)) ++failing;
+    const bool lat_ok = obs.measured_latency_ms <= spec.max_latency_ms;
+    const bool acc_ok = !obs.has_accuracy() || obs.measured_accuracy >= spec.min_accuracy;
+    const bool tput_ok = obs.measured_throughput_hz >= spec.min_throughput_hz;
+    
+    if (!(lat_ok && acc_ok && tput_ok)) {
+      ++failing;
+    }
+
     ++checked;
   }
   return checked >= episode_budget_ && failing == checked;
