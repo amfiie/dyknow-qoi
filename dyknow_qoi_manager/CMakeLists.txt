@@ -17,9 +17,7 @@ add_library(${PROJECT_NAME}
   src/configuration_manager_extended.cpp
   src/configuration_planner_base.cpp
   src/configuration_planner_cooldown.cpp
-  src/plan_search.cpp
   src/bfs_search.cpp
-  src/episode_state.cpp
 )
 
 target_include_directories(${PROJECT_NAME} PUBLIC

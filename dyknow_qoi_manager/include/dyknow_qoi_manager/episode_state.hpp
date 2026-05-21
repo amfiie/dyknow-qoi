@@ -10,8 +10,8 @@
 #include <algorithm>
 
 #include "dyknow_manager/change.hpp"
-#include "quality_filter.hpp"
-#include "quality_spec.hpp"
+#include "dyknow_qoi_monitor/quality_filter.hpp"
+#include "dyknow_qoi_monitor/quality_spec.hpp"
 
 namespace dyknow
 {

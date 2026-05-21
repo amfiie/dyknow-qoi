@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.8)
-project(dyknow_quality_monitor)
+project(dyknow_qoi_monitor)
 
 if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wall -Wextra -Wpedantic)
@@ -37,17 +37,17 @@ target_link_libraries(${PROJECT_NAME}
 )
 
 # ── quality_aggregator_node ───────────────────────────────────────────────────
-add_executable(quality_aggregator_node src/quality_aggregator_node.cpp)
+# add_executable(quality_aggregator_node src/quality_aggregator_node.cpp)
 
-target_include_directories(quality_aggregator_node PRIVATE
-  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-)
+# target_include_directories(quality_aggregator_node PRIVATE
+#   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+# )
 
-ament_target_dependencies(quality_aggregator_node
-  rclcpp
-  dyknow_qoi_interfaces
-  std_msgs
-)
+# ament_target_dependencies(quality_aggregator_node
+#   rclcpp
+#   dyknow_qoi_interfaces
+#   std_msgs
+# )
 
 # Export only the library — do NOT include the executable in the export set.
 # Including an executable alongside a library in one export set causes
@@ -60,9 +60,9 @@ install(TARGETS ${PROJECT_NAME}
   RUNTIME DESTINATION lib/${PROJECT_NAME}
 )
 
-install(TARGETS quality_aggregator_node
-  RUNTIME DESTINATION lib/${PROJECT_NAME}
-)
+# install(TARGETS quality_aggregator_node
+#   RUNTIME DESTINATION lib/${PROJECT_NAME}
+# )
 
 install(DIRECTORY include/
   DESTINATION include

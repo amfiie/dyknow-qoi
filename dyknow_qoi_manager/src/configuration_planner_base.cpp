@@ -1,8 +1,8 @@
-#include "dyknow_quality_manager/configuration_planner_base.hpp"
+#include "dyknow_qoi_manager/configuration_planner_base.hpp"
 
 #include <memory>
 
-#include "dyknow_quality_manager/bfs_search.hpp"
+#include "dyknow_qoi_manager/bfs_search.hpp"
 
 namespace dyknow
 {

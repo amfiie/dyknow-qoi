@@ -10,7 +10,8 @@
   <buildtool_depend>ament_cmake</buildtool_depend>
 
   <exec_depend>dyknow_qoi_interfaces</exec_depend>
-  <exec_depend>dyknow_sharpness_demo</exec_depend>
+  <exec_depend>dyknow_qoi_manager</exec_depend>
+  <exec_depend>dyknow_qoi_monitor</exec_depend>
   <exec_depend>dyknow_echo</exec_depend>
   <exec_depend>dyknow_source</exec_depend>
   <exec_depend>rclcpp_components</exec_depend>

@@ -1,4 +1,4 @@
-#include "dyknow_quality_manager/configuration_planner_cooldown.hpp"
+#include "dyknow_qoi_manager/configuration_planner_cooldown.hpp"
 
 namespace dyknow
 {

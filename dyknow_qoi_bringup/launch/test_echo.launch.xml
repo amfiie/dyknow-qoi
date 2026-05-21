@@ -1,24 +1,17 @@
 <launch>
 
-  <!-- ── Component container ──────────────────────────────────────────────────
-       MUST be named "ComponentManager". CompUnitHelper::spawn() sends
-       LoadNode requests to "ComponentManager/_container/load_node"
-       (hardcoded in dyknow_manager/src/compunit_helper.cpp).
-       The manager will dynamically load counter::Counter and echo::EchoComp
-       into this container when the planner's change is applied.
-  -->
+  <!-- ── Launch arguments ─────────────────────────────────────────────────── -->
+  <!-- MUST be declared before being used -->
+  <arg name="planner_type" default="base"
+       description="Planner to use: base | cooldown | learned"/>
+
+  <!-- ── Component container ────────────────────────────────────────────────── -->
   <node pkg="rclcpp_components"
         exec="component_container"
         name="ComponentManager"
         output="screen"/>
 
-  <!-- ── Quality manager node ─────────────────────────────────────────────────
-       Starts ConfigurationManagerExtended, which:
-         - auto-creates Environment 0 (EXPERIMENTAL flag in legacy code)
-         - launches the RHO planner (or override with planner_type arg)
-         - exposes all dyknow_interfaces services (/add_transformation,
-           /add_target, /repair, /configure, ...)
-  -->
+  <!-- ── Quality manager node ───────────────────────────────────────────────── -->
   <node pkg="dyknow_qoi_manager"
         exec="manager_node"
         name="manager_node"
@@ -26,15 +19,7 @@
     <param name="planner_type" value="$(var planner_type)"/>
   </node>
 
-  <!-- ── Environment setup ────────────────────────────────────────────────────
-       Service calls that populate Environment 0 and trigger the first
-       planning cycle. Implemented in Python because XML launch has no
-       timed/sequenced ExecuteProcess support.
-  -->
+  <!-- ── Environment setup ──────────────────────────────────────────────────── -->
   <include file="$(find-pkg-share dyknow_qoi_bringup)/launch/setup_echo_env.launch.py"/>
-
-  <!-- ── Launch arguments ─────────────────────────────────────────────────── -->
-  <arg name="planner_type" default="RHO"
-       description="Planner to use: RHO | MCTS-RHO | L-RHO"/>
 
 </launch>

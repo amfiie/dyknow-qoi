@@ -1,4 +1,5 @@
-#include "dyknow_quality_manager/configuration_manager_extended.hpp"
+#include "dyknow_qoi_manager/configuration_manager_extended.hpp"
+#include "dyknow_qoi_manager/configuration_planner_cooldown.hpp"
 
 #include <limits>
 #include <stdexcept>
@@ -9,9 +10,9 @@ namespace dyknow
 ConfigurationManagerExtended::ConfigurationManagerExtended(std::shared_ptr<dyknow::Node> & nh) 
 : dyknow::ConfigurationManager(nh)
 {
-  quality_obs_sub_ = nh->rclcpp::Node::create_subscription<dyknow_quality_interfaces::msg::Quality>(
+  quality_obs_sub_ = nh->rclcpp::Node::create_subscription<dyknow_qoi_interfaces::msg::Quality>(
       "/quality_observations", 10,
-    [this](const dyknow_quality_interfaces::msg::Quality::SharedPtr msg)
+    [this](const dyknow_qoi_interfaces::msg::Quality::SharedPtr msg)
     {this->on_quality_observation(msg);});
 
   nh->declare_parameter("horizon", 10);
@@ -125,7 +126,7 @@ void ConfigurationManagerExtended::trigger_repair_all()
 }
 
 void ConfigurationManagerExtended::on_quality_observation(
-  const dyknow_quality_interfaces::msg::Quality::SharedPtr & msg)
+  const dyknow_qoi_interfaces::msg::Quality::SharedPtr & msg)
 {
   QualityObservation obs;
   obs.target_label = msg->target_label;

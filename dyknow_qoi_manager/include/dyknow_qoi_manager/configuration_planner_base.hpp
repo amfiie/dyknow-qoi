@@ -12,7 +12,7 @@
 
 // QoI includes
 #include "dyknow_qoi_manager/plan_search.hpp"
-#include "dyknow_qoi_monitor/episode_state.hpp"
+#include "dyknow_qoi_manager/episode_state.hpp"
 #include "dyknow_qoi_monitor/quality_spec.hpp"
 
 
@@ -22,12 +22,12 @@ namespace dyknow
 class ConfigurationPlannerBase
 {
 public:
-  explicit ConfigurationPlanner(
+  explicit ConfigurationPlannerBase(
     std::shared_ptr<dyknow::Node> & nh, 
     int horizon = 10,
     std::unique_ptr<PlanSearch> search = nullptr);  // nullptr → BFSSearch
 
-  virtual ~ConfigurationPlanner() = default;
+  virtual ~ConfigurationPlannerBase() = default;
 
   // ── Layer 1: quality-aware (override in subclasses) ─────────────────────────
 
