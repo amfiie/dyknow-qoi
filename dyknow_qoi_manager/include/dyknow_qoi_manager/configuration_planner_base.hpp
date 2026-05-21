@@ -23,7 +23,7 @@ class ConfigurationPlannerBase
 {
 public:
   explicit ConfigurationPlannerBase(
-    std::shared_ptr<dyknow::Node> & nh, 
+    std::shared_ptr<dyknow::Node> & nh,
     int horizon = 10,
     std::unique_ptr<PlanSearch> search = nullptr);  // nullptr → BFSSearch
 

@@ -401,46 +401,34 @@ TEST(ConfigurationPlannerCooldown, B7_KalmanAccumulatesAcrossEpisodes)
   EXPECT_EQ(degraded.count("source"), 0u);        // source CU guard still valid
 }
 
-
-// B8: Cost-optimal recovery after quality-driven upgrade.
-//
-// After persistent failure installs exp_proc (upkeep cost=2 via reuseCost()),
-// quality recovers → was_degraded=true → RHO falls through to the inherited
-// cost-optimal search.  The upkeep model charges exp_proc (running, cost=2)
-// vs cheap_proc (idle, spawn cost=1) → planner selects cheap_proc → Change > 0.
-//
-// Regression: without the reuseCost() hook, exp_proc (reuse=0) beats
-// cheap_proc (spawn=1) → system stays locked on the expensive CU forever.
-TEST(ConfigurationPlannerCooldown, B8_CostOptimalRecoveryAfterQualityDrivenUpgrade)
+// B8: Degraded state persists across episodes and expires after cooldown.
+TEST(ConfigurationPlannerCooldown, B8_DegradedStatePersistsAcrossEpisodes)
 {
   auto nh = make_node();
-  ConfigurationPlannerCooldown planner(nh);
+  ConfigurationPlannerCooldown planner(nh, 10, 3, 5);
 
+  auto tg = make_graph();
   QualitySpec spec = make_spec("output", 0.5);
   EpisodeState state;
   state.env_id = 0;
 
-  // Episode 1: cheap_proc running, 3 bad obs → persistent failure
-  {
-    auto tg = make_graph();
-    state.episode_count = 1;
-    inject_obs(state, spec, 0.2, 0.05, 3);
-    planner.optimise(tg.targets, {spec}, tg.graph, tg.matrix, {}, state, 1);
-    EXPECT_FALSE(state.degradation_overlay_.empty());  // cheap_proc degraded
-  }
+  // Phase 1 — degrade cheap_proc with 3 bad obs
+  state.episode_count = 1;
+  inject_obs(state, spec, 0.2, 0.05, 3);
+  planner.optimise(tg.targets, {spec}, tg.graph, tg.matrix, {}, state, 1);
+  EXPECT_TRUE(state.degradation_overlay_.is_degraded("cheap_proc"));
 
-  // Episode 2: system has switched to exp_proc, 8 good obs → quality recovered
-  {
-    auto tg = make_graph(/*exp_running=*/true);
-    state.episode_count = 2;
-    inject_obs(state, spec, 0.9, 0.05, 8);
+  // Phase 2 — during cooldown
+  state.episode_count = 5;
+  inject_obs(state, spec, 0.9, 0.05, 12);
+  planner.optimise(tg.targets, {spec}, tg.graph, tg.matrix, {}, state, 1);
+  EXPECT_TRUE(state.degradation_overlay_.is_degraded("cheap_proc"));
 
-    Change c = planner.optimise(tg.targets, {spec}, tg.graph, tg.matrix, {}, state, 1);
-
-    // was_degraded=true → fell through → upkeep model picks cheap_proc over exp_proc
-    EXPECT_GT(c.size(), 0);                         // switch-back change issued
-    EXPECT_TRUE(state.degradation_overlay_.empty());   // degraded cleared on recovery
-  }
+  // Phase 3 — after cooldown expires, degraded set should be cleared
+  state.episode_count = 6;
+  inject_obs(state, spec, 0.9, 0.05, 3);
+  planner.optimise(tg.targets, {spec}, tg.graph, tg.matrix, {}, state, 1);
+  EXPECT_FALSE(state.degradation_overlay_.is_degraded("cheap_proc"));
 }
 
 

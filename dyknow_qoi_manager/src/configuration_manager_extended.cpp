@@ -7,7 +7,7 @@
 namespace dyknow
 {
 
-ConfigurationManagerExtended::ConfigurationManagerExtended(std::shared_ptr<dyknow::Node> & nh) 
+ConfigurationManagerExtended::ConfigurationManagerExtended(std::shared_ptr<dyknow::Node> & nh)
 : dyknow::ConfigurationManager(nh)
 {
   quality_obs_sub_ = nh->rclcpp::Node::create_subscription<dyknow_qoi_interfaces::msg::Quality>(

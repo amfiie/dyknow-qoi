@@ -26,32 +26,39 @@ struct DegradationRecord
 class DegradationOverlay
 {
 public:
-  void degrade(const std::string& label, int current_episode) {
-      degraded_labels_[label] = {current_episode};
+  void degrade(const std::string & label, int current_episode)
+  {
+    degraded_labels_[label] = {current_episode};
   }
 
-  void restore(const std::string& label) {
-      degraded_labels_.erase(label);
+  void restore(const std::string & label)
+  {
+    degraded_labels_.erase(label);
   }
 
-  void clear() {
-      degraded_labels_.clear();
+  void clear()
+  {
+    degraded_labels_.clear();
   }
 
-  bool is_degraded(const std::string& label) const {
-      return degraded_labels_.find(label) != degraded_labels_.end();
+  bool is_degraded(const std::string & label) const
+  {
+    return degraded_labels_.find(label) != degraded_labels_.end();
   }
 
-  bool empty() const {
-      return degraded_labels_.empty();
+  bool empty() const
+  {
+    return degraded_labels_.empty();
   }
 
-  std::size_t size() const {
-      return degraded_labels_.size();
+  std::size_t size() const
+  {
+    return degraded_labels_.size();
   }
 
-  const std::unordered_map<std::string, DegradationRecord>& get_records() const {
-      return degraded_labels_;
+  const std::unordered_map<std::string, DegradationRecord> & get_records() const
+  {
+    return degraded_labels_;
   }
 
 private:
@@ -138,7 +145,7 @@ struct EpisodeState
       std::remove_if(filtered.transformations.begin(), filtered.transformations.end(),
       [&](const TransformationSpec & tf) {
         return degradation_overlay_.is_degraded(tf.label);
-      }), 
+      }),
       filtered.transformations.end()
     );
 

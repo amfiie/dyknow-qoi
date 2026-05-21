@@ -45,11 +45,9 @@ class QualityInjector(Node):
         self.pub_ = self.create_publisher(Quality, '/quality_observations', 10)
         self.timer_ = self.create_timer(0.5, self.publish_quality)  # 2 Hz
 
-        self.get_logger().info(
-            'QualityInjector: target=%s accuracy=%.2f',
-            self.get_parameter('target_label').value,
-            self.get_parameter('accuracy').value,
-        )
+        target = self.get_parameter('target_label').value
+        acc = self.get_parameter('accuracy').value
+        self.get_logger().info(f"QualityInjector: target={target} accuracy={acc:.2f}")
 
     def publish_quality(self):
         msg = Quality()
