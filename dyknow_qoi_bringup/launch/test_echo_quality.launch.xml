@@ -1,0 +1,53 @@
+<launch>
+
+  <!-- ── Launch arguments ───────────────────────────────────────────────────── -->
+  <arg name="accuracy" default="0.9"
+       description="Injected quality accuracy (0.9 = good → skip; 0.1 = bad → switch)"/>
+  <arg name="planner_type" default="RHO"
+       description="Planner to use: RHO | MCTS-RHO | L-RHO"/>
+
+  <!-- ── Component container ───────────────────────────────────────────────────
+       MUST be named "ComponentManager".
+  -->
+  <node pkg="rclcpp_components"
+        exec="component_container"
+        name="ComponentManager"
+        output="screen"/>
+
+  <!-- ── Quality manager node ──────────────────────────────────────────────────
+       Configured with:
+         repair_period_s     — triggers processRepairs() every 3 s automatically
+         n_quality_specs=1   — one QualitySpec injected via parameters
+         quality_spec_0_*    — spec for echo_output target with min_accuracy=0.5
+  -->
+  <node pkg="dyknow_qoi_manager"
+        exec="manager_node"
+        name="manager_node"
+        output="screen">
+    <param name="planner_type"                    value="$(var planner_type)"/>
+    <param name="repair_period_s"                 value="3.0"/>
+    <param name="n_quality_specs"                 value="1"/>
+    <param name="quality_spec_0_env_id"           value="0"/>
+    <param name="quality_spec_0_target_label"     value="echo_output"/>
+    <param name="quality_spec_0_min_accuracy"     value="0.5"/>
+  </node>
+
+  <!-- ── Quality injector ──────────────────────────────────────────────────────
+       Publishes scripted Quality.msg at 2 Hz on /quality_observations.
+       Set accuracy:=0.9 for Scenario A (skip) or accuracy:=0.1 for Scenario B (switch).
+  -->
+  <node pkg="dyknow_qoi_bringup"
+        exec="quality_injector.py"
+        name="quality_injector"
+        output="screen">
+    <param name="target_label" value="echo_output"/>
+    <param name="accuracy"     value="$(var accuracy)"/>
+  </node>
+
+  <!-- ── Environment setup ─────────────────────────────────────────────────────
+       Registers counter + echo + echo_hq transformations, adds the target,
+       and triggers the first repair.
+  -->
+  <include file="$(find-pkg-share dyknow_qoi_bringup)/launch/setup_echo_quality_env.launch.py"/>
+
+</launch>
