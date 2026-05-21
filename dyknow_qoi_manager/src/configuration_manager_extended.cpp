@@ -10,20 +10,20 @@ namespace dyknow
 ConfigurationManagerExtended::ConfigurationManagerExtended(std::shared_ptr<dyknow::Node> & nh)
 : dyknow::ConfigurationManager(nh)
 {
-  // Override the base class's add/remove target services with our extended versions 
+  // Override the base class's add/remove target services with our extended versions
   // that also manage quality specs and qualiy monitoring.
   add_target_extended_service_ = nh->create_service<dyknow_qoi_interfaces::srv::AddQoITarget>(
-    "add_qoi_target", 
-    std::bind(&ConfigurationManagerExtended::addTargetExtendedCallback, this, 
+    "add_qoi_target",
+    std::bind(&ConfigurationManagerExtended::addTargetExtendedCallback, this,
               std::placeholders::_1, std::placeholders::_2));
-  
-  removeTargetService = nh->create_service<dyknow_interfaces::srv::RemoveTarget>(
-    "remove_target", 
-    std::bind(&ConfigurationManagerExtended::removeTargetExtendedCallback, this, 
+
+  remove_target_extended_service_ = nh->create_service<dyknow_interfaces::srv::RemoveTarget>(
+    "remove_qoi_target",
+    std::bind(&ConfigurationManagerExtended::removeTargetExtendedCallback, this,
               std::placeholders::_1, std::placeholders::_2));
 
   // Create the publisher to talk to the Monitor Node
-  monitor_req_pub_ = nh->create_publisher<dyknow_qoi_interfaces::msg::MonitorRequest>(
+  monitor_req_pub_ = nh->rclcpp::Node::create_publisher<dyknow_qoi_interfaces::msg::MonitorRequest>(
     "/qoi/monitor_requests", 10);
 
   quality_obs_sub_ = nh->rclcpp::Node::create_subscription<dyknow_qoi_interfaces::msg::Quality>(
@@ -59,8 +59,8 @@ ConfigurationManagerExtended::ConfigurationManagerExtended(std::shared_ptr<dykno
 }
 
 void ConfigurationManagerExtended::addTargetExtendedCallback(
-    const std::shared_ptr<dyknow_qoi_interfaces::srv::AddQoITarget::Request> req,
-    std::shared_ptr<dyknow_qoi_interfaces::srv::AddQoITarget::Response> res)
+  const std::shared_ptr<dyknow_qoi_interfaces::srv::AddQoITarget::Request> req,
+  std::shared_ptr<dyknow_qoi_interfaces::srv::AddQoITarget::Response> res)
 {
   auto legacy_req = std::make_shared<dyknow_interfaces::srv::AddTarget::Request>();
   legacy_req->envid = req->envid;
@@ -84,12 +84,12 @@ void ConfigurationManagerExtended::addTargetExtendedCallback(
     m_req.target_label = qoi_target.target.label;
     m_req.topic = qoi_target.target.topic;
     m_req.extractor_type = qoi_target.extractor_type;
-    
+
     monitor_req_pub_->publish(m_req);
-    RCLCPP_INFO(nh_->get_logger(), "Requested Monitor Start for: %s on %s", 
+    RCLCPP_INFO(nh->get_logger(), "Requested Monitor Start for: %s on %s",
                 qoi_target.target.label.c_str(), qoi_target.target.topic.c_str());
   }
-  
+
   ConfigurationManager::addTargetCallback(legacy_req, legacy_res);
 
   res->success = legacy_res->success;
@@ -105,13 +105,13 @@ void ConfigurationManagerExtended::removeTargetExtendedCallback(
 
   // Process our QoI cleanup for each target label in the request
   for (const std::string & label : req->targets) {
-    
+
     // A. Clean up the local Quality Specs
     if (quality_specs_.find(req->envid) != quality_specs_.end()) {
       auto & specs = quality_specs_[req->envid];
       specs.erase(
         std::remove_if(specs.begin(), specs.end(),
-          [&label](const QualitySpec & qs) { return qs.target_label == label; }),
+        [&label](const QualitySpec & qs) {return qs.target_label == label;}),
         specs.end()
       );
     }
@@ -128,15 +128,15 @@ void ConfigurationManagerExtended::removeTargetExtendedCallback(
       dyknow_qoi_interfaces::msg::MonitorRequest m_req;
       m_req.action = dyknow_qoi_interfaces::msg::MonitorRequest::STOP;
       m_req.target_label = label;
-      
+
       monitor_req_pub_->publish(m_req);
-      RCLCPP_INFO(nh_->get_logger(), "Requested Monitor Stop for: %s", label.c_str());
-      
+      RCLCPP_INFO(nh->get_logger(), "Requested Monitor Stop for: %s", label.c_str());
+
       // Clean up the empty vector from the map to save memory
       target_to_envs_.erase(label);
     } else {
-      RCLCPP_INFO(nh_->get_logger(), 
-                  "Target %s removed from env %d, but Monitor kept alive for other envs.", 
+      RCLCPP_INFO(nh->get_logger(),
+                  "Target %s removed from env %d, but Monitor kept alive for other envs.",
                   label.c_str(), req->envid);
     }
   }
@@ -145,7 +145,7 @@ void ConfigurationManagerExtended::removeTargetExtendedCallback(
 void ConfigurationManagerExtended::set_quality_spec(unsigned int env_id, QualitySpec spec)
 {
   quality_specs_[env_id].push_back(std::move(spec));
-  
+
   auto & env_list = target_to_envs_[spec.target_label];
   // Prevent duplicate env_ids if the same target is added twice to the same env
   if (std::find(env_list.begin(), env_list.end(), env_id) == env_list.end()) {
@@ -158,10 +158,10 @@ void ConfigurationManagerExtended::clear_quality_specs(unsigned int env_id)
   if (quality_specs_.find(env_id) != quality_specs_.end()) {
     for (const auto & spec : quality_specs_[env_id]) {
       auto & env_list = target_to_envs_[spec.target_label];
-      
+
       // Remove this env_id from the routing list
       env_list.erase(
-        std::remove(env_list.begin(), env_list.end(), env_id), 
+        std::remove(env_list.begin(), env_list.end(), env_id),
         env_list.end()
       );
     }
@@ -244,20 +244,20 @@ void ConfigurationManagerExtended::trigger_repair_all()
 
 /**
  * @brief Central callback for all Quality of Information (QoI) observations.
- * * @details 
+ * * @details
  * **Architectural Design: Single-Topic Multiplexing**
- * All quality metrics are routed through a single ROS 2 topic (`/quality_observations`) 
+ * All quality metrics are routed through a single ROS 2 topic (`/quality_observations`)
  * rather than demultiplexing via dedicated topics per target. This design choice:
- * 1. Eliminates severe DDS middleware overhead (discovery, endpoint creation, 
+ * 1. Eliminates severe DDS middleware overhead (discovery, endpoint creation,
  * and memory pool allocation) associated with "topic explosion."
  * 2. Trades expensive network-level middleware routing for lightning-fast CPU routing.
- * 3. Maximizes system observability (a single `ros2 bag record` captures the 
+ * 3. Maximizes system observability (a single `ros2 bag record` captures the
  * entire QoI state of the system for post-mission analysis).
  * * **Implementation: O(1) Fast Routing**
- * To prevent CPU bottlenecks at massive scale (e.g., orchestrating hundreds of 
- * environments and targets), incoming messages bypass standard nested-loop evaluation. 
- * Instead, the `target_label` is queried against an O(1) `std::unordered_map` index 
- * (`target_to_envs_`). If no environment is actively tracking the target, the message 
+ * To prevent CPU bottlenecks at massive scale (e.g., orchestrating hundreds of
+ * environments and targets), incoming messages bypass standard nested-loop evaluation.
+ * Instead, the `target_label` is queried against an O(1) `std::unordered_map` index
+ * (`target_to_envs_`). If no environment is actively tracking the target, the message
  * is instantly dropped before the internal C++ observation struct is even allocated.
  * * @param msg The shared pointer to the incoming Quality message.
  */
@@ -265,7 +265,7 @@ void ConfigurationManagerExtended::on_quality_observation(
   const dyknow_qoi_interfaces::msg::Quality::SharedPtr & msg)
 {
   auto it = target_to_envs_.find(msg->target_label);
-  
+
   if (it == target_to_envs_.end() || it->second.empty()) {
     return; // Fast-fail: nobody is listening to this target. Drop the message.
   }

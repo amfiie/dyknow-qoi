@@ -1,4 +1,4 @@
-dyknow_interfaces/msg/Target target
+dyknow_interfaces/Target target
 
 float64 max_latency_ms
 float64 min_throughput_hz

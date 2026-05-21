@@ -9,6 +9,8 @@
 #include "dyknow_manager/configuration_manager.hpp"
 #include "dyknow_node/node.hpp"
 #include "dyknow_qoi_interfaces/msg/quality.hpp"
+#include "dyknow_qoi_interfaces/srv/add_qo_i_target.hpp"
+#include "dyknow_qoi_interfaces/msg/monitor_request.hpp"
 #include "dyknow_qoi_manager/episode_state.hpp"
 #include "dyknow_qoi_monitor/quality_spec.hpp"
 
@@ -38,6 +40,7 @@ private:
   void on_quality_observation(const dyknow_qoi_interfaces::msg::Quality::SharedPtr & msg);
 
   rclcpp::Service<dyknow_qoi_interfaces::srv::AddQoITarget>::SharedPtr add_target_extended_service_;
+  rclcpp::Service<dyknow_interfaces::srv::RemoveTarget>::SharedPtr remove_target_extended_service_;
 
   rclcpp::Publisher<dyknow_qoi_interfaces::msg::MonitorRequest>::SharedPtr monitor_req_pub_;
 

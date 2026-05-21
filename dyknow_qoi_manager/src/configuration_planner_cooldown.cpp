@@ -218,9 +218,9 @@ bool ConfigurationPlannerCooldown::is_persistently_failing(
     if (obs.target_label != spec.target_label) {continue;}
 
     const bool lat_ok = obs.measured_latency_ms <= spec.max_latency_ms;
-    const bool acc_ok = !obs.has_accuracy() || 
-                        (obs.measured_accuracy >= spec.min_accuracy &&
-                         obs.measured_accuracy <= spec.max_accuracy);
+    const bool acc_ok = !obs.has_accuracy() ||
+      (obs.measured_accuracy >= spec.min_accuracy &&
+      obs.measured_accuracy <= spec.max_accuracy);
     const bool tput_ok = obs.measured_throughput_hz >= spec.min_throughput_hz;
 
     if (!(lat_ok && acc_ok && tput_ok)) {
