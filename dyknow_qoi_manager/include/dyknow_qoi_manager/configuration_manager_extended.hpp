@@ -19,6 +19,14 @@ class ConfigurationManagerExtended : public ConfigurationManager
 {
 public:
   explicit ConfigurationManagerExtended(std::shared_ptr<dyknow::Node> & nh);
+
+  void addTargetExtendedCallback(
+    const std::shared_ptr<dyknow_qoi_interfaces::srv::AddQoITarget::Request> req,
+    std::shared_ptr<dyknow_qoi_interfaces::srv::AddQoITarget::Response> res);
+  void removeTargetExtendedCallback(
+    const std::shared_ptr<dyknow_interfaces::srv::RemoveTarget::Request> req,
+    std::shared_ptr<dyknow_interfaces::srv::RemoveTarget::Response> res);
+
   void set_quality_spec(unsigned int env_id, QualitySpec spec);
   void clear_quality_specs(unsigned int env_id);
   const EpisodeState * get_episode_state(unsigned int env_id) const;
@@ -28,6 +36,10 @@ public:
 private:
   void trigger_repair_all();
   void on_quality_observation(const dyknow_qoi_interfaces::msg::Quality::SharedPtr & msg);
+
+  rclcpp::Service<dyknow_qoi_interfaces::srv::AddQoITarget>::SharedPtr add_target_extended_service_;
+
+  rclcpp::Publisher<dyknow_qoi_interfaces::msg::MonitorRequest>::SharedPtr monitor_req_pub_;
 
   rclcpp::Subscription<dyknow_qoi_interfaces::msg::Quality>::SharedPtr quality_obs_sub_;
   rclcpp::TimerBase::SharedPtr repair_timer_;

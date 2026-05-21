@@ -10,6 +10,22 @@ namespace dyknow
 ConfigurationManagerExtended::ConfigurationManagerExtended(std::shared_ptr<dyknow::Node> & nh)
 : dyknow::ConfigurationManager(nh)
 {
+  // Override the base class's add/remove target services with our extended versions 
+  // that also manage quality specs and qualiy monitoring.
+  add_target_extended_service_ = nh->create_service<dyknow_qoi_interfaces::srv::AddQoITarget>(
+    "add_qoi_target", 
+    std::bind(&ConfigurationManagerExtended::addTargetExtendedCallback, this, 
+              std::placeholders::_1, std::placeholders::_2));
+  
+  removeTargetService = nh->create_service<dyknow_interfaces::srv::RemoveTarget>(
+    "remove_target", 
+    std::bind(&ConfigurationManagerExtended::removeTargetExtendedCallback, this, 
+              std::placeholders::_1, std::placeholders::_2));
+
+  // Create the publisher to talk to the Monitor Node
+  monitor_req_pub_ = nh->create_publisher<dyknow_qoi_interfaces::msg::MonitorRequest>(
+    "/qoi/monitor_requests", 10);
+
   quality_obs_sub_ = nh->rclcpp::Node::create_subscription<dyknow_qoi_interfaces::msg::Quality>(
       "/quality_observations", 10,
     [this](const dyknow_qoi_interfaces::msg::Quality::SharedPtr msg)
@@ -39,6 +55,90 @@ ConfigurationManagerExtended::ConfigurationManagerExtended(std::shared_ptr<dykno
     repair_timer_ = nh->create_wall_timer(std::chrono::duration<double>(repair_period),
         [this]() {this->trigger_repair_all();});
     RCLCPP_INFO(nh->get_logger(), "Repair timer: %.1f s", repair_period);
+  }
+}
+
+void ConfigurationManagerExtended::addTargetExtendedCallback(
+    const std::shared_ptr<dyknow_qoi_interfaces::srv::AddQoITarget::Request> req,
+    std::shared_ptr<dyknow_qoi_interfaces::srv::AddQoITarget::Response> res)
+{
+  auto legacy_req = std::make_shared<dyknow_interfaces::srv::AddTarget::Request>();
+  legacy_req->envid = req->envid;
+
+  auto legacy_res = std::make_shared<dyknow_interfaces::srv::AddTarget::Response>();
+
+  for (const auto & qoi_target : req->qoi_targets) {
+    QualitySpec spec;
+    spec.target_label = qoi_target.target.label;
+    spec.max_latency_ms = qoi_target.max_latency_ms;
+    spec.min_throughput_hz = qoi_target.min_throughput_hz;
+    spec.min_accuracy = qoi_target.min_accuracy;
+    spec.max_accuracy = qoi_target.max_accuracy;
+    spec.max_cost = qoi_target.max_cost;
+    set_quality_spec(req->envid, spec);
+
+    legacy_req->targets.push_back(qoi_target.target);
+
+    dyknow_qoi_interfaces::msg::MonitorRequest m_req;
+    m_req.action = dyknow_qoi_interfaces::msg::MonitorRequest::START;
+    m_req.target_label = qoi_target.target.label;
+    m_req.topic = qoi_target.target.topic;
+    m_req.extractor_type = qoi_target.extractor_type;
+    
+    monitor_req_pub_->publish(m_req);
+    RCLCPP_INFO(nh_->get_logger(), "Requested Monitor Start for: %s on %s", 
+                qoi_target.target.label.c_str(), qoi_target.target.topic.c_str());
+  }
+  
+  ConfigurationManager::addTargetCallback(legacy_req, legacy_res);
+
+  res->success = legacy_res->success;
+  return;
+}
+
+void ConfigurationManagerExtended::removeTargetExtendedCallback(
+  const std::shared_ptr<dyknow_interfaces::srv::RemoveTarget::Request> req,
+  std::shared_ptr<dyknow_interfaces::srv::RemoveTarget::Response> res)
+{
+  // Let the legacy manager process the removal from the graph
+  ConfigurationManager::removeTargetCallback(req, res);
+
+  // Process our QoI cleanup for each target label in the request
+  for (const std::string & label : req->targets) {
+    
+    // A. Clean up the local Quality Specs
+    if (quality_specs_.find(req->envid) != quality_specs_.end()) {
+      auto & specs = quality_specs_[req->envid];
+      specs.erase(
+        std::remove_if(specs.begin(), specs.end(),
+          [&label](const QualitySpec & qs) { return qs.target_label == label; }),
+        specs.end()
+      );
+    }
+
+    // Clean up the Fast-Routing Index (target_to_envs_)
+    auto & env_list = target_to_envs_[label];
+    env_list.erase(
+      std::remove(env_list.begin(), env_list.end(), req->envid),
+      env_list.end()
+    );
+
+    // TELL THE MONITOR NODE TO STOP (Only if the list is now empty)
+    if (env_list.empty()) {
+      dyknow_qoi_interfaces::msg::MonitorRequest m_req;
+      m_req.action = dyknow_qoi_interfaces::msg::MonitorRequest::STOP;
+      m_req.target_label = label;
+      
+      monitor_req_pub_->publish(m_req);
+      RCLCPP_INFO(nh_->get_logger(), "Requested Monitor Stop for: %s", label.c_str());
+      
+      // Clean up the empty vector from the map to save memory
+      target_to_envs_.erase(label);
+    } else {
+      RCLCPP_INFO(nh_->get_logger(), 
+                  "Target %s removed from env %d, but Monitor kept alive for other envs.", 
+                  label.c_str(), req->envid);
+    }
   }
 }
 

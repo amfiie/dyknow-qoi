@@ -10,15 +10,23 @@ find_package(ament_cmake REQUIRED)
 find_package(rosidl_default_generators REQUIRED)
 find_package(builtin_interfaces REQUIRED)
 find_package(geometry_msgs REQUIRED)
+find_package(dyknow_interfaces REQUIRED)
 
 set(msg_files
+  "msg/MonitorRequest.msg"
+  "msg/QoITarget.msg"
   "msg/Quality.msg"
   "msg/TargetDetection.msg"
 )
 
+set(srv_files
+  "srv/AddQoITarget.srv"
+)
+
 rosidl_generate_interfaces(${PROJECT_NAME}
   ${msg_files}
-  DEPENDENCIES builtin_interfaces geometry_msgs
+  ${srv_files}
+  DEPENDENCIES builtin_interfaces geometry_msgs dyknow_interfaces
 )
 
 ament_export_dependencies(rosidl_default_runtime)

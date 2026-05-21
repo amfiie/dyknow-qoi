@@ -15,7 +15,8 @@ struct QualitySpec
   std::string target_label;
 
   double max_latency_ms = std::numeric_limits<double>::infinity();
-  double min_accuracy = 0.0;       
+  double min_accuracy = 0.0;
+  double max_accuracy = 1.0;
   double min_throughput_hz = 0.0;  
   double max_cost = std::numeric_limits<double>::infinity();
 };
