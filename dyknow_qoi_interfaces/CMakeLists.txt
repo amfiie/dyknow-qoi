@@ -15,6 +15,7 @@ find_package(dyknow_interfaces REQUIRED)
 set(msg_files
   "msg/QoITarget.msg"
   "msg/Quality.msg"
+  "msg/StochasticQuality.msg"
   "msg/TargetDetection.msg"
 )
 

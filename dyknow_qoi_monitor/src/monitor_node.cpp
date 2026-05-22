@@ -9,6 +9,7 @@ namespace dyknow
 
 MonitorNode::MonitorNode(const rclcpp::NodeOptions & options)
 : node_(std::make_shared<dyknow::Node>("qoi_monitor_node", options))
+  , plugin_loader_("dyknow_qoi_monitor", "dyknow::ExtractorPluginBase")
 {
   shared_quality_pub_ = node_->create_publisher<dyknow_qoi_interfaces::msg::Quality>(
     "/quality_observations", 10, false);
@@ -39,26 +40,29 @@ void MonitorNode::requestCallback(
 
     auto new_aggregator = std::make_shared<QualityAggregator>(*node_, shared_quality_pub_);
 
-    // The Extractor Factory
-    if (req->extractor_type == "Passthrough_Float64") {
-      auto ext = std::make_shared<PassthroughExtractor<std_msgs::msg::Float64>>();
-      new_aggregator->add_monitor<std_msgs::msg::Float64>(req->topic, req->target_label, ext);
-    }
-    // else if (req->extractor_type == "NormalStochastic_Float64") {
-    //   auto ext = std::make_shared<NormalStochasticExtractor<std_msgs::msg::Float64>>();
-    //   new_aggregator->add_monitor<std_msgs::msg::Float64>(req->topic, req->target_label, ext);
-    // }
-    else {
+    try {
+      // 1. Dynamically load the user's code using the string they provided
+      std::shared_ptr<dyknow::ExtractorPluginBase> plugin =
+        plugin_loader_.createSharedInstance(req->extractor_type);
+
+      // 2. The Bridge wires the Extractor to the Aggregator automatically
+      plugin->setup_monitor(req->topic, req->target_label, new_aggregator);
+
+      // 3. Store the active aggregator to keep subscriptions alive
+      active_aggregators_[req->target_label] = new_aggregator;
+
+      res->success = true;
+      res->message = "Extractor plugin loaded successfully.";
+      RCLCPP_INFO(node_->get_logger(), "Loaded plugin '%s' for %s",
+                  req->extractor_type.c_str(), req->target_label.c_str());
+
+    } catch (pluginlib::PluginlibException & ex) {
       res->success = false;
-      res->message = "Unknown extractor type: " + req->extractor_type;
+      res->message = std::string("Failed to load extractor plugin: ") + ex.what();
       RCLCPP_ERROR(node_->get_logger(), "%s", res->message.c_str());
       return;
     }
 
-    active_aggregators_[req->target_label] = new_aggregator;
-    res->success = true;
-    res->message = "Monitor started successfully.";
-    RCLCPP_INFO(node_->get_logger(), "Started monitoring %s", req->target_label.c_str());
   } else if (req->action == dyknow_qoi_interfaces::srv::ManageMonitor::Request::STOP) {
     size_t removed = active_aggregators_.erase(req->target_label);
     res->success = true;

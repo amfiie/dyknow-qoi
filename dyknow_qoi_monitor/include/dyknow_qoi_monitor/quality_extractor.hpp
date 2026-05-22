@@ -29,20 +29,35 @@ private:
   std::string topic_;
 };
 
-// ── Passthrough extractor — Tier 0 only (Latency/Throughput) ──────────────────
+// ── Passthrough extractor (For messages that actually have a .data field) ─────
 template<typename MsgT>
 class PassthroughExtractor : public QualityExtractor<MsgT>
 {
 public:
   double extract_accuracy(const MsgT & msg) override
   {
-    // Extracts the .data field from standard ROS 2 messages (like Float64)
     return std::clamp(static_cast<double>(msg.data), 0.0, 1.0);
   }
 
   double accuracy_stddev(const MsgT & /*msg*/) override
   {
-    // Tiny non-zero value to prevent divide-by-zero in Kalman filters
+    return 0.001;
+  }
+};
+
+// ── Tier 0 Extractor (For messages like Header where we only track latency) ───
+template<typename MsgT>
+class Tier0Extractor : public QualityExtractor<MsgT>
+{
+public:
+  double extract_accuracy(const MsgT & /*msg*/) override
+  {
+    // Return NaN so the Kalman Filter ignores accuracy and only tracks latency/throughput
+    return std::numeric_limits<double>::quiet_NaN();
+  }
+
+  double accuracy_stddev(const MsgT & /*msg*/) override
+  {
     return 0.001;
   }
 };
@@ -59,7 +74,8 @@ public:
 
   double accuracy_stddev(const NormalStochasticMsgT & msg) override
   {
-    return std::max(0.001, static_cast<double>(msg.sd));
+    // Updated to use .stddev instead of .sd to match your standard message!
+    return std::max(0.001, static_cast<double>(msg.stddev));
   }
 };
 

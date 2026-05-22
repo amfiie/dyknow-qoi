@@ -8,6 +8,7 @@ endif()
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_components REQUIRED)
+find_package(pluginlib REQUIRED)
 find_package(dyknow_manager REQUIRED)
 find_package(dyknow_node REQUIRED)
 find_package(dyknow_qoi_interfaces REQUIRED)
@@ -21,6 +22,7 @@ find_package(std_msgs REQUIRED)
 add_library(${PROJECT_NAME}
   src/quality_filter.cpp
   src/monitor_node.cpp
+  src/standard_extractor_plugins.cpp
 )
 
 target_include_directories(${PROJECT_NAME} PUBLIC
@@ -31,6 +33,7 @@ target_include_directories(${PROJECT_NAME} PUBLIC
 ament_target_dependencies(${PROJECT_NAME}
   rclcpp
   rclcpp_components
+  pluginlib
   dyknow_node
   dyknow_qoi_interfaces
   std_msgs
@@ -72,26 +75,31 @@ install(DIRECTORY include/
 )
 
 ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
-ament_export_dependencies(rclcpp dyknow_manager dyknow_node dyknow_qoi_interfaces std_msgs)
+ament_export_dependencies(rclcpp dyknow_manager dyknow_node dyknow_qoi_interfaces std_msgs pluginlib)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
   set(ament_cmake_copyright_FOUND TRUE)
   set(ament_cmake_cpplint_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
-endif()
 
-if(BUILD_TESTING)
+  # --- The Unit Test ---
   find_package(ament_cmake_gtest REQUIRED)
 
   ament_add_gtest(test_monitor_logic test/test_monitor_logic.cpp)
+
   target_include_directories(test_monitor_logic PRIVATE include)
+
   ament_target_dependencies(test_monitor_logic
     rclcpp
     dyknow_node
     std_msgs
     dyknow_qoi_interfaces
   )
+
+  # THIS IS THE MAGIC LINE that gives the test access to your .cpp files!
+  target_link_libraries(test_monitor_logic ${PROJECT_NAME})
+
 endif()
 
 ament_package()

@@ -1,0 +1,15 @@
+<library path="dyknow_qoi_monitor">
+  
+  <class type="PassthroughFloat64Bridge" base_class_type="dyknow::ExtractorPluginBase">
+    <description>Extracts quality from standard Float64 messages.</description>
+  </class>
+
+  <class type="PassthroughHeaderBridge" base_class_type="dyknow::ExtractorPluginBase">
+    <description>Tier 0 Passthrough for messages that only need Latency/Throughput tracking.</description>
+  </class>
+
+  <class type="StochasticProxyBridge" base_class_type="dyknow::ExtractorPluginBase">
+    <description>Tier 1 Proxy for custom Stochastic Quality messages.</description>
+  </class>
+
+</library>
