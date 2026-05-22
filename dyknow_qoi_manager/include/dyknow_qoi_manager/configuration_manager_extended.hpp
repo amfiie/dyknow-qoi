@@ -10,7 +10,7 @@
 #include "dyknow_node/node.hpp"
 #include "dyknow_qoi_interfaces/msg/quality.hpp"
 #include "dyknow_qoi_interfaces/srv/add_qo_i_target.hpp"
-#include "dyknow_qoi_interfaces/msg/monitor_request.hpp"
+#include "dyknow_qoi_interfaces/srv/manage_monitor.hpp"
 #include "dyknow_qoi_manager/episode_state.hpp"
 #include "dyknow_qoi_monitor/quality_spec.hpp"
 
@@ -42,7 +42,7 @@ private:
   rclcpp::Service<dyknow_qoi_interfaces::srv::AddQoITarget>::SharedPtr add_target_extended_service_;
   rclcpp::Service<dyknow_interfaces::srv::RemoveTarget>::SharedPtr remove_target_extended_service_;
 
-  rclcpp::Publisher<dyknow_qoi_interfaces::msg::MonitorRequest>::SharedPtr monitor_req_pub_;
+  rclcpp::Client<dyknow_qoi_interfaces::srv::ManageMonitor>::SharedPtr monitor_client_;
 
   rclcpp::Subscription<dyknow_qoi_interfaces::msg::Quality>::SharedPtr quality_obs_sub_;
   rclcpp::TimerBase::SharedPtr repair_timer_;

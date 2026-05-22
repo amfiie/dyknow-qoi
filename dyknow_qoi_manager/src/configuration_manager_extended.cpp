@@ -22,9 +22,9 @@ ConfigurationManagerExtended::ConfigurationManagerExtended(std::shared_ptr<dykno
     std::bind(&ConfigurationManagerExtended::removeTargetExtendedCallback, this,
               std::placeholders::_1, std::placeholders::_2));
 
-  // Create the publisher to talk to the Monitor Node
-  monitor_req_pub_ = nh->rclcpp::Node::create_publisher<dyknow_qoi_interfaces::msg::MonitorRequest>(
-    "/qoi/monitor_requests", 10);
+  // Create the client to talk to the Monitor Node
+  monitor_client_ = nh->rclcpp::Node::create_client<dyknow_qoi_interfaces::srv::ManageMonitor>(
+    "/qoi/manage_monitor");
 
   quality_obs_sub_ = nh->rclcpp::Node::create_subscription<dyknow_qoi_interfaces::msg::Quality>(
       "/quality_observations", 10,
@@ -79,15 +79,30 @@ void ConfigurationManagerExtended::addTargetExtendedCallback(
 
     legacy_req->targets.push_back(qoi_target.target);
 
-    dyknow_qoi_interfaces::msg::MonitorRequest m_req;
-    m_req.action = dyknow_qoi_interfaces::msg::MonitorRequest::START;
-    m_req.target_label = qoi_target.target.label;
-    m_req.topic = qoi_target.target.topic;
-    m_req.extractor_type = qoi_target.extractor_type;
+    auto m_req = std::make_shared<dyknow_qoi_interfaces::srv::ManageMonitor::Request>();
+    m_req->action = dyknow_qoi_interfaces::srv::ManageMonitor::Request::START;
+    m_req->target_label = qoi_target.target.label;
+    m_req->topic = qoi_target.target.topic;
+    m_req->extractor_type = qoi_target.extractor_type;
 
-    monitor_req_pub_->publish(m_req);
-    RCLCPP_INFO(nh->get_logger(), "Requested Monitor Start for: %s on %s",
-                qoi_target.target.label.c_str(), qoi_target.target.topic.c_str());
+    // We fire the request into the background so we don't deadlock!
+    monitor_client_->async_send_request(m_req,
+      [this,
+      label =
+      qoi_target.target.label](rclcpp::Client<dyknow_qoi_interfaces::srv::ManageMonitor>::
+      SharedFuture future) {
+        auto response = future.get();
+        if (response->success) {
+          RCLCPP_INFO(this->nh->get_logger(), "Monitor Node successfully attached to: %s",
+            label.c_str());
+        } else {
+          RCLCPP_ERROR(this->nh->get_logger(), "Monitor Node REJECTED target %s: %s",
+                       label.c_str(), response->message.c_str());
+        }
+      }
+    );
+    RCLCPP_INFO(this->nh->get_logger(), "Requested Monitor Start for: %s",
+        qoi_target.target.label.c_str());
   }
 
   ConfigurationManager::addTargetCallback(legacy_req, legacy_res);
@@ -125,11 +140,24 @@ void ConfigurationManagerExtended::removeTargetExtendedCallback(
 
     // TELL THE MONITOR NODE TO STOP (Only if the list is now empty)
     if (env_list.empty()) {
-      dyknow_qoi_interfaces::msg::MonitorRequest m_req;
-      m_req.action = dyknow_qoi_interfaces::msg::MonitorRequest::STOP;
-      m_req.target_label = label;
+      auto m_req = std::make_shared<dyknow_qoi_interfaces::srv::ManageMonitor::Request>();
+      m_req->action = dyknow_qoi_interfaces::srv::ManageMonitor::Request::STOP;
+      m_req->target_label = label;
 
-      monitor_req_pub_->publish(m_req);
+      monitor_client_->async_send_request(m_req,
+        [this,
+        label =
+        label](rclcpp::Client<dyknow_qoi_interfaces::srv::ManageMonitor>::SharedFuture future) {
+          auto response = future.get();
+          if (response->success) {
+            RCLCPP_INFO(this->nh->get_logger(), "Monitor Node successfully stopped for: %s",
+              label.c_str());
+          } else {
+            RCLCPP_ERROR(this->nh->get_logger(), "Monitor Node REJECTED stop request for %s: %s",
+            label.c_str(), response->message.c_str());
+          }
+        }
+      );
       RCLCPP_INFO(nh->get_logger(), "Requested Monitor Stop for: %s", label.c_str());
 
       // Clean up the empty vector from the map to save memory

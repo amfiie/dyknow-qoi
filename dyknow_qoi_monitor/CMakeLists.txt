@@ -7,6 +7,7 @@ endif()
 
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
+find_package(rclcpp_components REQUIRED)
 find_package(dyknow_manager REQUIRED)
 find_package(dyknow_node REQUIRED)
 find_package(dyknow_qoi_interfaces REQUIRED)
@@ -19,6 +20,7 @@ find_package(std_msgs REQUIRED)
 
 add_library(${PROJECT_NAME}
   src/quality_filter.cpp
+  src/monitor_node.cpp
 )
 
 target_include_directories(${PROJECT_NAME} PUBLIC
@@ -28,6 +30,7 @@ target_include_directories(${PROJECT_NAME} PUBLIC
 
 ament_target_dependencies(${PROJECT_NAME}
   rclcpp
+  rclcpp_components
   dyknow_node
   dyknow_qoi_interfaces
   std_msgs
@@ -76,6 +79,19 @@ if(BUILD_TESTING)
   set(ament_cmake_copyright_FOUND TRUE)
   set(ament_cmake_cpplint_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
+endif()
+
+if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
+
+  ament_add_gtest(test_monitor_logic test/test_monitor_logic.cpp)
+  target_include_directories(test_monitor_logic PRIVATE include)
+  ament_target_dependencies(test_monitor_logic
+    rclcpp
+    dyknow_node
+    std_msgs
+    dyknow_qoi_interfaces
+  )
 endif()
 
 ament_package()

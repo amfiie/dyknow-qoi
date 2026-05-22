@@ -9,7 +9,8 @@
 
 #include <rclcpp/rclcpp.hpp>
 
-#include "dyknow_quality_interfaces/msg/quality.hpp"
+#include "dyknow_node/node.hpp"
+#include "dyknow_qoi_interfaces/msg/quality.hpp"
 #include "quality_extractor.hpp"
 
 // ── C++17 trait: detect header.stamp ──────────────────────────────────────────
@@ -19,8 +20,9 @@ template<typename T, typename = void>
 struct has_header_stamp : std::false_type {};
 
 template<typename T>
-struct has_header_stamp<T, std::void_t<decltype(std::declval<T>().header.stamp)>> : std::true_type {};
-} 
+struct has_header_stamp<T,
+  std::void_t<decltype(std::declval<T>().header.stamp)>>: std::true_type {};
+}
 
 namespace dyknow
 {
@@ -29,32 +31,35 @@ namespace dyknow
 struct RollingWindow
 {
   static constexpr std::size_t MAX_SIZE = 20;
-  
+
   std::deque<double> latencies_ms;
   std::deque<double> periods_ms;
   rclcpp::Time last_recv_time{0, 0, RCL_ROS_TIME};
   bool has_last = false;
 
-  void add_latency(double lat_ms) {
+  void add_latency(double lat_ms)
+  {
     latencies_ms.push_back(lat_ms);
-    if (latencies_ms.size() > MAX_SIZE) latencies_ms.pop_front();
+    if (latencies_ms.size() > MAX_SIZE) {latencies_ms.pop_front();}
   }
 
-  void add_period(double period_ms) {
+  void add_period(double period_ms)
+  {
     periods_ms.push_back(period_ms);
-    if (periods_ms.size() > MAX_SIZE) periods_ms.pop_front();
+    if (periods_ms.size() > MAX_SIZE) {periods_ms.pop_front();}
   }
 
   // Modernized C++ math for mean and stddev
-  static std::pair<double, double> stats(const std::deque<double> & v) {
-    if (v.empty()) return {0.0, 0.0};
-    
+  static std::pair<double, double> stats(const std::deque<double> & v)
+  {
+    if (v.empty()) {return {0.0, 0.0};}
+
     double sum = std::accumulate(v.begin(), v.end(), 0.0);
     double mean = sum / v.size();
-    
+
     double sq_sum = std::accumulate(v.begin(), v.end(), 0.0,
-      [mean](double acc, double val) { return acc + (val - mean) * (val - mean); });
-      
+        [mean](double acc, double val) {return acc + (val - mean) * (val - mean);});
+
     double stddev = v.size() > 1 ? std::sqrt(sq_sum / (v.size() - 1)) : 0.0;
     return {mean, stddev};
   }
@@ -65,11 +70,10 @@ struct RollingWindow
 class QualityAggregator
 {
 public:
-  using QualityMsg = dyknow_quality_interfaces::msg::Quality;
-  using QualityPubPtr = rclcpp::Publisher<QualityMsg>::SharedPtr;
+  using QualityMsg = dyknow_qoi_interfaces::msg::Quality;
 
-  explicit QualityAggregator(rclcpp::Node & node, QualityPubPtr quality_pub)
-  : node_(node), pub_(std::move(quality_pub)) {}
+  explicit QualityAggregator(rclcpp::Node & node, dyknow::Publisher quality_pub)
+  : node_(node), quality_pub_(quality_pub) {}
 
   template<typename MsgT>
   void add_monitor(
@@ -87,11 +91,11 @@ public:
       });
 
     subscriptions_.push_back(sub);
-    RCLCPP_INFO(node_.get_logger(), "QualityAggregator: tracking '%s' → '%s'", 
+    RCLCPP_INFO(node_.get_logger(), "QualityAggregator: tracking '%s' → '%s'",
                 topic.c_str(), target_label.c_str());
   }
 
-  std::size_t num_monitors() const { return subscriptions_.size(); }
+  std::size_t num_monitors() const {return subscriptions_.size();}
 
 private:
   template<typename MsgT>
@@ -134,7 +138,7 @@ private:
   }
 
   void publish_metrics(
-    const std::string& target_label, const rclcpp::Time& now, 
+    const std::string & target_label, const rclcpp::Time & now,
     std::shared_ptr<RollingWindow> window, double acc_mean, double acc_stddev)
   {
     QualityMsg qmsg;
@@ -148,18 +152,18 @@ private:
     if (!window->periods_ms.empty()) {
       auto [period_mean, period_std] = RollingWindow::stats(window->periods_ms);
       qmsg.throughput_mean_hz = period_mean > 0.0 ? 1000.0 / period_mean : 0.0;
-      qmsg.throughput_stddev_hz = (period_mean > 0.0 && period_std > 0.0) ? 
-                                  (1000.0 * period_std) / (period_mean * period_mean) : 0.0;
+      qmsg.throughput_stddev_hz = (period_mean > 0.0 && period_std > 0.0) ?
+        (1000.0 * period_std) / (period_mean * period_mean) : 0.0;
     }
 
     qmsg.accuracy_mean = acc_mean;
     qmsg.accuracy_stddev = acc_stddev;
 
-    pub_->publish(qmsg);
+    quality_pub_.publish(qmsg);
   }
 
   rclcpp::Node & node_;
-  QualityPubPtr  pub_;
+  dyknow::Publisher quality_pub_;
   std::vector<rclcpp::SubscriptionBase::SharedPtr> subscriptions_;
 };
 

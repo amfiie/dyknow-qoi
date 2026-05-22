@@ -13,7 +13,6 @@ find_package(geometry_msgs REQUIRED)
 find_package(dyknow_interfaces REQUIRED)
 
 set(msg_files
-  "msg/MonitorRequest.msg"
   "msg/QoITarget.msg"
   "msg/Quality.msg"
   "msg/TargetDetection.msg"
@@ -21,6 +20,7 @@ set(msg_files
 
 set(srv_files
   "srv/AddQoITarget.srv"
+  "srv/ManageMonitor.srv"
 )
 
 rosidl_generate_interfaces(${PROJECT_NAME}

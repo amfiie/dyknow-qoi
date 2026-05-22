@@ -1,0 +1,10 @@
+uint8 START=1
+uint8 STOP=0
+
+uint8 action
+string target_label
+string topic
+string extractor_type
+---
+bool success
+string message
