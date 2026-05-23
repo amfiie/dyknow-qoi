@@ -8,22 +8,22 @@ namespace dyknow
 {
 
 MonitorNode::MonitorNode(const rclcpp::NodeOptions & options)
-: node_(std::make_shared<dyknow::Node>("qoi_monitor_node", options))
+: nh_(std::make_shared<dyknow::Node>("monitor_node", options))
   , plugin_loader_("dyknow_qoi_monitor", "dyknow::ExtractorPluginBase")
 {
-  shared_quality_pub_ = node_->create_publisher<dyknow_qoi_interfaces::msg::Quality>(
-    "/quality_observations", 10, false);
+  shared_quality_pub_ = nh_->rclcpp::Node::create_publisher<dyknow_qoi_interfaces::msg::Quality>(
+    "/quality_observations", 10);
 
-  monitor_srv_ = node_->create_service<dyknow_qoi_interfaces::srv::ManageMonitor>(
+  monitor_srv_ = nh_->rclcpp::Node::create_service<dyknow_qoi_interfaces::srv::ManageMonitor>(
     "/qoi/manage_monitor",
     std::bind(&MonitorNode::requestCallback, this, std::placeholders::_1, std::placeholders::_2));
 
-  RCLCPP_INFO(node_->get_logger(), "QoI Monitor Node initialized as a Component.");
+  RCLCPP_INFO(nh_->get_logger(), "QoI Monitor Node initialized as a Component.");
 }
 
 rclcpp::node_interfaces::NodeBaseInterface::SharedPtr MonitorNode::get_node_base_interface() const
 {
-  return node_->get_node_base_interface();
+  return nh_->get_node_base_interface();
 }
 
 void MonitorNode::requestCallback(
@@ -38,7 +38,7 @@ void MonitorNode::requestCallback(
       return;
     }
 
-    auto new_aggregator = std::make_shared<QualityAggregator>(*node_, shared_quality_pub_);
+    auto new_aggregator = std::make_shared<QualityAggregator>(nh_, shared_quality_pub_);
 
     try {
       // 1. Dynamically load the user's code using the string they provided
@@ -53,13 +53,13 @@ void MonitorNode::requestCallback(
 
       res->success = true;
       res->message = "Extractor plugin loaded successfully.";
-      RCLCPP_INFO(node_->get_logger(), "Loaded plugin '%s' for %s",
+      RCLCPP_INFO(nh_->get_logger(), "Loaded plugin '%s' for %s",
                   req->extractor_type.c_str(), req->target_label.c_str());
 
     } catch (pluginlib::PluginlibException & ex) {
       res->success = false;
       res->message = std::string("Failed to load extractor plugin: ") + ex.what();
-      RCLCPP_ERROR(node_->get_logger(), "%s", res->message.c_str());
+      RCLCPP_ERROR(nh_->get_logger(), "%s", res->message.c_str());
       return;
     }
 
@@ -68,6 +68,10 @@ void MonitorNode::requestCallback(
     res->success = true;
     res->message = removed > 0 ? "Monitor stopped." : "No active monitor found to stop.";
   }
+
+  RCLCPP_INFO_THROTTLE(nh_->get_logger(), *nh_->get_clock(), 1000,
+                         "Monitor received message. Aggregator size: %zu",
+                         active_aggregators_.size());
 }
 
 }  // namespace dyknow

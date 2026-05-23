@@ -42,7 +42,7 @@ Change ConfigurationPlannerCooldown::optimise(
   }
 
   if (verbosity > 0) {
-    RCLCPP_INFO(nh_->get_logger(), "[RHO env=%u ep=%d] Replanning complete.",
+    RCLCPP_INFO(nh_->get_logger(), "[Cooldown env=%u ep=%d] Replanning complete.",
                 env_id, state.episode_count);
   }
 
@@ -67,7 +67,7 @@ bool ConfigurationPlannerCooldown::apply_cooldowns(
 
   if (!components_to_restore.empty() && verbosity > 0) {
     RCLCPP_INFO(nh_->get_logger(),
-                "[RHO env=%u ep=%d] %zu component(s) restored from cooldown.",
+                "[Cooldown env=%u ep=%d] %zu component(s) restored from cooldown.",
                 state.env_id, state.episode_count, components_to_restore.size());
   }
 
@@ -86,7 +86,7 @@ bool ConfigurationPlannerCooldown::attempt_skip_replanning(
   if (new_options_available) {
     if (verbosity > 0) {
       RCLCPP_INFO(nh_->get_logger(),
-                  "[RHO env=%u ep=%d] New components available — replanning for cost optimisation.",
+                  "[Cooldown env=%u ep=%d] New components available — replanning for cost optimisation.",
                   state.env_id, state.episode_count);
     }
     return false;
@@ -95,7 +95,7 @@ bool ConfigurationPlannerCooldown::attempt_skip_replanning(
   if (quality_specs.empty()) {
     if (state.last_episode_satisfied && verbosity > 0) {
       RCLCPP_INFO(nh_->get_logger(),
-                  "[RHO env=%u ep=%d] No quality specs; last episode satisfied — skipping.",
+                  "[Cooldown env=%u ep=%d] No quality specs; last episode satisfied — skipping.",
                   state.env_id, state.episode_count);
     }
     return state.last_episode_satisfied;
@@ -105,7 +105,7 @@ bool ConfigurationPlannerCooldown::attempt_skip_replanning(
     if (!state.will_satisfy(spec, 2.0)) {
       if (verbosity > 0) {
         RCLCPP_INFO(nh_->get_logger(),
-                    "[RHO env=%u ep=%d] Quality dropping below threshold — replanning.",
+                    "[Cooldown env=%u ep=%d] Quality dropping below threshold — replanning.",
                     state.env_id, state.episode_count);
       }
       return false; // Quality dropping, MUST replan
@@ -114,7 +114,7 @@ bool ConfigurationPlannerCooldown::attempt_skip_replanning(
 
   if (verbosity > 0) {
     RCLCPP_INFO(nh_->get_logger(),
-                "[RHO env=%u ep=%d] Everything looks good — skipping replanning.",
+                "[Cooldown env=%u ep=%d] Everything looks good — skipping replanning.",
                 state.env_id, state.episode_count);
   }
   return true;
@@ -145,7 +145,7 @@ void ConfigurationPlannerCooldown::update_quarantines(
       state.degradation_overlay_.degrade(cu.type, state.episode_count);
       if (verbosity > 0) {
         RCLCPP_WARN(nh_->get_logger(),
-                    "[RHO env=%u] CU type '%s' marked quality-degraded.",
+                    "[Cooldown env=%u] CU type '%s' marked quality-degraded.",
                     state.env_id, cu.type.c_str());
       }
     }
@@ -176,7 +176,7 @@ Change ConfigurationPlannerCooldown::plan_with_quarantines(
 
   if (best_change.size() > 0 && verbosity > 0) {
     RCLCPP_INFO(nh_->get_logger(),
-                "[RHO env=%u ep=%d] Quality-filtered plan found (excluded %zu degraded type(s)).",
+                "[Cooldown env=%u ep=%d] Quality-filtered plan found (excluded %zu degraded type(s)).",
                 state.env_id, state.episode_count, state.degradation_overlay_.size());
   }
 
@@ -194,7 +194,7 @@ Change ConfigurationPlannerCooldown::plan_fallback(
   if (!state.degradation_overlay_.empty()) {
     if (verbosity > 0) {
       RCLCPP_WARN(nh_->get_logger(),
-                  "[RHO env=%u ep=%d] No quality-feasible alternative found."
+                  "[Cooldown env=%u ep=%d] No quality-feasible alternative found."
                   " Resetting degraded set; using best-effort plan.",
                   state.env_id, state.episode_count);
     }

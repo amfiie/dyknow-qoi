@@ -1,0 +1,13 @@
+<launch>
+  <node pkg="rclcpp_components" exec="component_container" name="ComponentManager" output="screen"/>
+
+  <node pkg="dyknow_qoi_manager" exec="manager_node" name="manager_node" output="screen">
+    <param name="planner_type" value="cooldown"/>
+    <param name="repair_period_s" value="3.0"/>
+  </node>
+
+  <load_composable_node target="ComponentManager">
+    <composable_node pkg="dyknow_qoi_monitor" plugin="dyknow::MonitorNode" name="qoi_monitor_node" />
+  </load_composable_node>
+
+</launch>

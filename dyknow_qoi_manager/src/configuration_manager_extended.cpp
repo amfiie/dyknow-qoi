@@ -28,8 +28,8 @@ ConfigurationManagerExtended::ConfigurationManagerExtended(std::shared_ptr<dykno
 
   quality_obs_sub_ = nh->rclcpp::Node::create_subscription<dyknow_qoi_interfaces::msg::Quality>(
       "/quality_observations", 10,
-    [this](const dyknow_qoi_interfaces::msg::Quality::SharedPtr msg)
-    {this->on_quality_observation(msg);});
+      std::bind(&ConfigurationManagerExtended::on_quality_observation, this,
+      std::placeholders::_1));
 
   nh->declare_parameter("horizon", 10);
   const int horizon = nh->get_parameter("horizon").as_int();
@@ -172,13 +172,13 @@ void ConfigurationManagerExtended::removeTargetExtendedCallback(
 
 void ConfigurationManagerExtended::set_quality_spec(unsigned int env_id, QualitySpec spec)
 {
-  quality_specs_[env_id].push_back(std::move(spec));
-
   auto & env_list = target_to_envs_[spec.target_label];
   // Prevent duplicate env_ids if the same target is added twice to the same env
   if (std::find(env_list.begin(), env_list.end(), env_id) == env_list.end()) {
     env_list.push_back(env_id);
   }
+
+  quality_specs_[env_id].push_back(std::move(spec));
 }
 
 void ConfigurationManagerExtended::clear_quality_specs(unsigned int env_id)
@@ -230,9 +230,26 @@ void ConfigurationManagerExtended::processRepairs()
     // Plan using the quality-aware planner.
     Change delta = quality_planner_->optimise(&env, qspecs, state, VERBOSITY);
 
-    state.last_deployed_change = delta;
+    if (delta.size() > 0) {
+      if (delta.hasTopologyChange()) {
+        RCLCPP_INFO(nh->get_logger(), "Topology changed! Resetting Kalman filters for env %u", id);
+        for (const auto & qs : qspecs) {
+          state.reset_filter(qs.target_label);
+        }
+        state.observation_history.clear();
+      } else {
+        if (VERBOSITY > 0) {
+          RCLCPP_INFO(nh->get_logger(), "Legacy plan re-affirmed. No structural changes, keeping filters intact.");
+        }
+      }
 
-    enqueue(std::pair<int, Change>(static_cast<int>(id), delta));
+      RCLCPP_INFO(nh->get_logger(), "Applied Change: %s", delta.log().c_str());
+      
+      state.last_deployed_change = delta;
+  
+      enqueue(std::pair<int, Change>(static_cast<int>(id), delta));
+    }
+
     env.repair = false;
   }
 }
@@ -257,6 +274,7 @@ void ConfigurationManagerExtended::update_quality_observation(
     }
   }
 
+  // RCLCPP_INFO(nh->get_logger(), "Updating quality observation for target '%s'", obs.target_label.c_str());
   episode_states_[env_id].update_observation(obs, *spec);
 }
 
@@ -290,11 +308,13 @@ void ConfigurationManagerExtended::trigger_repair_all()
  * * @param msg The shared pointer to the incoming Quality message.
  */
 void ConfigurationManagerExtended::on_quality_observation(
-  const dyknow_qoi_interfaces::msg::Quality::SharedPtr & msg)
+  const dyknow_qoi_interfaces::msg::Quality::SharedPtr msg)
 {
+  // RCLCPP_INFO(nh->get_logger(), "Received quality observation for target '%s'", msg->target_label.c_str());
   auto it = target_to_envs_.find(msg->target_label);
 
   if (it == target_to_envs_.end() || it->second.empty()) {
+    RCLCPP_INFO(nh->get_logger(), "Dropping quality observation for target '%s'", msg->target_label.c_str());
     return; // Fast-fail: nobody is listening to this target. Drop the message.
   }
 

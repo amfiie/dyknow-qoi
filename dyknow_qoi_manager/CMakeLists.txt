@@ -70,24 +70,45 @@ ament_export_targets(export_${PROJECT_NAME} HAS_LIBRARY_TARGET)
 ament_export_dependencies(rclcpp dyknow_manager dyknow_node dyknow_qoi_interfaces dyknow_qoi_monitor std_msgs)
 
 if(BUILD_TESTING)
+  # ── 1. Linting ─────────────────────────────────────────────────────────────
   find_package(ament_lint_auto REQUIRED)
   set(ament_cmake_copyright_FOUND TRUE)
   set(ament_cmake_cpplint_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
 
+  # ── 2. C++ Unit Tests (GTest) ──────────────────────────────────────────────
   find_package(ament_cmake_gtest REQUIRED)
+
   ament_add_gtest(test_qoi_planner test/test_qoi_planner.cpp)
   target_include_directories(test_qoi_planner PRIVATE
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
-  ament_target_dependencies(test_qoi_planner rclcpp dyknow_node dyknow_qoi_interfaces dyknow_qoi_monitor)
-  target_link_libraries(test_qoi_planner dyknow_manager::dyknow_manager_core)
 
+  ament_target_dependencies(test_qoi_planner
+    rclcpp
+    dyknow_node
+    dyknow_qoi_interfaces
+    dyknow_qoi_monitor
+  )
+
+  # Consolidated linker call!
   target_link_libraries(test_qoi_planner
     ${PROJECT_NAME}
     dyknow_manager::dyknow_manager_core
   )
 
   target_compile_definitions(test_qoi_planner PRIVATE UNIT_TESTING=1)
+
+  # ── 3. Python Integration Tests (Pytest) ───────────────────────────────────
+  find_package(ament_cmake_pytest REQUIRED)
+
+  # Install the XML launch file so the pytest fixture can find it in the share folder
+  install(FILES test/test_full_mapek.launch.xml
+          DESTINATION share/${PROJECT_NAME}/test)
+
+  # Run the Python test
+  ament_add_pytest_test(test_full_mapek test/test_full_mapek_loop.py
+    TIMEOUT 60
+  )
 endif()
 
 ament_package()

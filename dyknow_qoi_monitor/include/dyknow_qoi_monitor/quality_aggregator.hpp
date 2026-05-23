@@ -72,8 +72,10 @@ class QualityAggregator
 public:
   using QualityMsg = dyknow_qoi_interfaces::msg::Quality;
 
-  explicit QualityAggregator(rclcpp::Node & node, dyknow::Publisher quality_pub)
-  : node_(node), quality_pub_(quality_pub) {}
+  explicit QualityAggregator(
+    std::shared_ptr<dyknow::Node> & nh,
+    rclcpp::Publisher<dyknow_qoi_interfaces::msg::Quality>::SharedPtr & quality_pub)
+  : nh_(nh), quality_pub_(quality_pub) {}
 
   template<typename MsgT>
   void add_monitor(
@@ -84,14 +86,14 @@ public:
     extractor->set_topic(topic);
     auto window = std::make_shared<RollingWindow>();
 
-    auto sub = node_.create_subscription<MsgT>(
+    auto sub = nh_->rclcpp::Node::create_subscription<MsgT>(
       topic, 10,
       [this, topic, target_label, extractor, window](const typename MsgT::SharedPtr msg) {
         this->process_message<MsgT>(topic, target_label, msg, extractor, window);
       });
 
     subscriptions_.push_back(sub);
-    RCLCPP_INFO(node_.get_logger(), "QualityAggregator: tracking '%s' → '%s'",
+    RCLCPP_INFO(nh_->get_logger(), "QualityAggregator: tracking '%s' → '%s'",
                 topic.c_str(), target_label.c_str());
   }
 
@@ -105,7 +107,7 @@ private:
     std::shared_ptr<QualityExtractor<MsgT>> extractor,
     std::shared_ptr<RollingWindow> window)
   {
-    const rclcpp::Time now = node_.get_clock()->now();
+    const rclcpp::Time now = nh_->get_clock()->now();
 
     // 1. Tier 0: Calculate Latency
     if constexpr (dyknow_detail::has_header_stamp<MsgT>::value) {
@@ -129,7 +131,7 @@ private:
       accuracy_mean = extractor->extract_accuracy(*msg);
       accuracy_stddev = extractor->accuracy_stddev(*msg);
     } catch (const std::exception & e) {
-      RCLCPP_WARN_THROTTLE(node_.get_logger(), *node_.get_clock(), 5000,
+      RCLCPP_WARN_THROTTLE(nh_->get_logger(), *nh_->get_clock(), 5000,
                            "Extractor on '%s' failed: %s", topic.c_str(), e.what());
     }
 
@@ -159,11 +161,11 @@ private:
     qmsg.accuracy_mean = acc_mean;
     qmsg.accuracy_stddev = acc_stddev;
 
-    quality_pub_.publish(qmsg);
+    quality_pub_->publish(qmsg);
   }
 
-  rclcpp::Node & node_;
-  dyknow::Publisher quality_pub_;
+  std::shared_ptr<dyknow::Node> nh_;
+  rclcpp::Publisher<dyknow_qoi_interfaces::msg::Quality>::SharedPtr quality_pub_;
   std::vector<rclcpp::SubscriptionBase::SharedPtr> subscriptions_;
 };
 

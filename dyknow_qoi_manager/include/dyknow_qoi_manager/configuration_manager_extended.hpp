@@ -37,7 +37,7 @@ public:
 
 private:
   void trigger_repair_all();
-  void on_quality_observation(const dyknow_qoi_interfaces::msg::Quality::SharedPtr & msg);
+  void on_quality_observation(const dyknow_qoi_interfaces::msg::Quality::SharedPtr msg);
 
   rclcpp::Service<dyknow_qoi_interfaces::srv::AddQoITarget>::SharedPtr add_target_extended_service_;
   rclcpp::Service<dyknow_interfaces::srv::RemoveTarget>::SharedPtr remove_target_extended_service_;

@@ -12,4 +12,8 @@
     <description>Tier 1 Proxy for custom Stochastic Quality messages.</description>
   </class>
 
+  <class type="PassthroughInt32Bridge" base_class_type="dyknow::ExtractorPluginBase">
+    <description>Extracts quality from standard Int32 messages.</description>
+  </class>
+
 </library>

@@ -29,8 +29,8 @@ private:
     const std::shared_ptr<dyknow_qoi_interfaces::srv::ManageMonitor::Request> req,
     std::shared_ptr<dyknow_qoi_interfaces::srv::ManageMonitor::Response> res);
 
-  std::shared_ptr<dyknow::Node> node_;
-  dyknow::Publisher shared_quality_pub_;
+  std::shared_ptr<dyknow::Node> nh_;
+  rclcpp::Publisher<dyknow_qoi_interfaces::msg::Quality>::SharedPtr shared_quality_pub_;
   rclcpp::Service<dyknow_qoi_interfaces::srv::ManageMonitor>::SharedPtr monitor_srv_;
   std::unordered_map<std::string, std::shared_ptr<QualityAggregator>> active_aggregators_;
   pluginlib::ClassLoader<dyknow::ExtractorPluginBase> plugin_loader_;

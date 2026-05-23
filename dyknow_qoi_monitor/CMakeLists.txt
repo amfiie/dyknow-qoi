@@ -19,10 +19,16 @@ find_package(std_msgs REQUIRED)
 # own .cpp — templates must stay in headers.  quality_filter has non-trivial
 # method bodies that belong in a translation unit.
 
-add_library(${PROJECT_NAME}
+add_library(${PROJECT_NAME} SHARED
   src/quality_filter.cpp
   src/monitor_node.cpp
   src/standard_extractor_plugins.cpp
+)
+
+# This tells the ROS 2 ament index that this library contains a dynamically loadable component!
+rclcpp_components_register_node(${PROJECT_NAME}
+  PLUGIN "dyknow::MonitorNode"
+  EXECUTABLE qoi_monitor_node
 )
 
 target_include_directories(${PROJECT_NAME} PUBLIC
@@ -101,5 +107,8 @@ if(BUILD_TESTING)
   target_link_libraries(test_monitor_logic ${PROJECT_NAME})
 
 endif()
+
+# This automatically installs the XML and registers it in the ROS 2 Ament index!
+pluginlib_export_plugin_description_file(dyknow_qoi_monitor plugins.xml)
 
 ament_package()
