@@ -14,6 +14,7 @@
 #include "dyknow_qoi_manager/episode_state.hpp"
 #include "dyknow_qoi_monitor/quality_spec.hpp"
 
+
 namespace dyknow
 {
 
@@ -21,6 +22,7 @@ class ConfigurationManagerExtended : public ConfigurationManager
 {
 public:
   explicit ConfigurationManagerExtended(std::shared_ptr<dyknow::Node> & nh);
+  ~ConfigurationManagerExtended();
 
   void addTargetExtendedCallback(
     const std::shared_ptr<dyknow_qoi_interfaces::srv::AddQoITarget::Request> req,
@@ -30,7 +32,7 @@ public:
     std::shared_ptr<dyknow_interfaces::srv::RemoveTarget::Response> res);
 
   void set_quality_spec(unsigned int env_id, QualitySpec spec);
-  void clear_quality_specs(unsigned int env_id);
+  // void clear_quality_specs(unsigned int env_id);
   const EpisodeState * get_episode_state(unsigned int env_id) const;
   void processRepairs() override;
   void update_quality_observation(unsigned int env_id, const QualityObservation & obs);
@@ -38,6 +40,9 @@ public:
 private:
   void trigger_repair_all();
   void on_quality_observation(const dyknow_qoi_interfaces::msg::Quality::SharedPtr msg);
+
+  void start_timer();
+  void stop_timer();
 
   rclcpp::Service<dyknow_qoi_interfaces::srv::AddQoITarget>::SharedPtr add_target_extended_service_;
   rclcpp::Service<dyknow_interfaces::srv::RemoveTarget>::SharedPtr remove_target_extended_service_;

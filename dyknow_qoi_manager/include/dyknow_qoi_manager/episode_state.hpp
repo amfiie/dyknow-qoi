@@ -69,7 +69,7 @@ struct EpisodeState
 {
   // ── Episode bookkeeping ────────────────────────────────────────────────────
   unsigned int env_id = 0;
-  int          episode_count = 0;   // total episodes run for this environment
+  int          episode_count = -1;  // total episodes run for this environment
   int          horizon = 10;        // rolling horizon length (timesteps)
 
   // ── Last episode result ────────────────────────────────────────────────────

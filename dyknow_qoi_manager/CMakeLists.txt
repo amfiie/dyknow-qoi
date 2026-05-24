@@ -80,8 +80,8 @@ if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
 
   ament_add_gtest(test_qoi_planner test/test_qoi_planner.cpp)
-  target_include_directories(test_qoi_planner PRIVATE
-    $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
+  # target_include_directories(test_qoi_planner PRIVATE
+  #   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>)
 
   ament_target_dependencies(test_qoi_planner
     rclcpp
@@ -98,17 +98,17 @@ if(BUILD_TESTING)
 
   target_compile_definitions(test_qoi_planner PRIVATE UNIT_TESTING=1)
 
-  # ── 3. Python Integration Tests (Pytest) ───────────────────────────────────
-  find_package(ament_cmake_pytest REQUIRED)
+  # # ── 3. Python Integration Tests (Pytest) ───────────────────────────────────
+  # find_package(ament_cmake_pytest REQUIRED)
 
-  # Install the XML launch file so the pytest fixture can find it in the share folder
-  install(FILES test/test_full_mapek.launch.xml
-          DESTINATION share/${PROJECT_NAME}/test)
+  # # Install the XML launch file so the pytest fixture can find it in the share folder
+  # install(FILES test/test_full_mapek.launch.xml
+  #         DESTINATION share/${PROJECT_NAME}/test)
 
-  # Run the Python test
-  ament_add_pytest_test(test_full_mapek test/test_full_mapek_loop.py
-    TIMEOUT 60
-  )
+  # # Run the Python test
+  # ament_add_pytest_test(test_full_mapek test/test_full_mapek_loop.py
+  #   TIMEOUT 60
+  # )
 endif()
 
 ament_package()

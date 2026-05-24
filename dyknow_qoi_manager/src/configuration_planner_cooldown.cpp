@@ -12,37 +12,70 @@ ConfigurationPlannerCooldown::ConfigurationPlannerCooldown(
 }
 
 Change ConfigurationPlannerCooldown::optimise(
-  std::vector<TargetSpec> targets,
-  std::vector<QualitySpec> quality_specs,
+  std::vector<TargetSpec> targets, std::vector<QualitySpec> quality_specs,
   ComputationGraph graph, FeasibilityMatrix matrix,
   std::vector<std::string> protections, EpisodeState & state,
   unsigned int verbosity)
 {
   const unsigned int env_id = state.env_id;
+  bool force_replan = false;
 
-  // Step 1: Process cooldowns FIRST so they don't get frozen by stable fallbacks.
-  bool new_options_available = apply_cooldowns(state, verbosity);
+  RCLCPP_INFO(nh_->get_logger(),
+      "[Planner | Cooldown | Env:%u | Ep:%d] Start Planning (Number of observations: %d).",
+                  env_id, state.episode_count, static_cast<int>(state.observation_history.size()));
 
-  // Step 2: Can we confidently skip replanning?
-  if (attempt_skip_replanning(state, quality_specs, new_options_available, verbosity)) {
+  // TRIGGER 1: First boot
+  if (state.episode_count == 0) {
+    force_replan = true;
+  }
+
+  // TRIGGER 2: Cooldown Expiration (Exploration)
+  if (apply_cooldowns(state, verbosity)) {
+    force_replan = true;
+  }
+
+  // TRIGGER 3: Quality Violation (Exploitation)
+  // We use the observation_history size as a "Grace Period".
+  // Because it clears on topology changes, this ensures we let the Kalman filter settle.
+  bool in_grace_period = state.observation_history.size() < static_cast<size_t>(episode_budget_);
+
+  if (!in_grace_period) {
+    for (const auto & spec : quality_specs) {
+      if (!state.will_satisfy(spec, 2.0)) { // The Kalman Filter explicitly predicts failure!
+
+        if (verbosity > 0) {log_quality_gap(env_id, state, spec);}
+
+        // Quarantine whatever is currently running
+        update_quarantines(state, graph, verbosity);
+
+        force_replan = true;
+        break; // One violation is enough to trigger a teardown
+      }
+    }
+  }
+
+  // If no triggers were hit, the system is mathematically stable. Do nothing.
+  if (!force_replan) {
+    if (verbosity > 0) {
+      RCLCPP_INFO(nh_->get_logger(),
+          "[Planner | Cooldown | Env:%u | Ep:%d] Pipeline stable (Grace: %s). Skipping.",
+                  env_id, state.episode_count, in_grace_period ? "Active" : "Cleared");
+    }
     return Change{};
   }
 
-  // Step 3: Check for NEW failures and quarantine bad components.
-  update_quarantines(state, quality_specs, graph, verbosity);
-
-  // Step 4: Try to find a plan using only the "healthy" components
+  // --- Proceed with RHO Planning ---
   Change best_change = plan_with_quarantines(
       targets, graph, matrix, protections, state, verbosity);
 
-  // Step 5: Fallback if no healthy plan exists
   if (best_change.size() == 0) {
     best_change = plan_fallback(
         targets, graph, matrix, protections, state, verbosity);
   }
 
   if (verbosity > 0) {
-    RCLCPP_INFO(nh_->get_logger(), "[Cooldown env=%u ep=%d] Replanning complete.",
+    RCLCPP_INFO(nh_->get_logger(),
+        "[Planner | Cooldown | Env:%u | Ep:%d] Replanning phase complete.",
                 env_id, state.episode_count);
   }
 
@@ -67,108 +100,46 @@ bool ConfigurationPlannerCooldown::apply_cooldowns(
 
   if (!components_to_restore.empty() && verbosity > 0) {
     RCLCPP_INFO(nh_->get_logger(),
-                "[Cooldown env=%u ep=%d] %zu component(s) restored from cooldown.",
+                "[Planner | Cooldown | Env:%u | Ep:%d] Cooldown expired. Restored %zu component(s).",
                 state.env_id, state.episode_count, components_to_restore.size());
   }
 
   return !components_to_restore.empty();
 }
 
-bool ConfigurationPlannerCooldown::attempt_skip_replanning(
-  EpisodeState & state,
-  const std::vector<QualitySpec> & quality_specs,
-  bool new_options_available,
-  unsigned int verbosity) const
+bool ConfigurationPlannerCooldown::update_quarantines(
+  EpisodeState & state, const ComputationGraph & graph, unsigned int verbosity) const
 {
-  if (state.episode_count == 0) {return false;}
-
-  // Cost optimisation over stability: If a cheaper component cooled down, force a search.
-  if (new_options_available) {
-    if (verbosity > 0) {
-      RCLCPP_INFO(nh_->get_logger(),
-                  "[Cooldown env=%u ep=%d] New components available — replanning for cost optimisation.",
-                  state.env_id, state.episode_count);
-    }
-    return false;
-  }
-
-  if (quality_specs.empty()) {
-    if (state.last_episode_satisfied && verbosity > 0) {
-      RCLCPP_INFO(nh_->get_logger(),
-                  "[Cooldown env=%u ep=%d] No quality specs; last episode satisfied — skipping.",
-                  state.env_id, state.episode_count);
-    }
-    return state.last_episode_satisfied;
-  }
-
-  for (const auto & spec : quality_specs) {
-    if (!state.will_satisfy(spec, 2.0)) {
-      if (verbosity > 0) {
-        RCLCPP_INFO(nh_->get_logger(),
-                    "[Cooldown env=%u ep=%d] Quality dropping below threshold — replanning.",
-                    state.env_id, state.episode_count);
-      }
-      return false; // Quality dropping, MUST replan
-    }
-  }
-
-  if (verbosity > 0) {
-    RCLCPP_INFO(nh_->get_logger(),
-                "[Cooldown env=%u ep=%d] Everything looks good — skipping replanning.",
-                state.env_id, state.episode_count);
-  }
-  return true;
-}
-
-void ConfigurationPlannerCooldown::update_quarantines(
-  EpisodeState & state,
-  const std::vector<QualitySpec> & quality_specs,
-  const ComputationGraph & graph,
-  unsigned int verbosity) const
-{
-  bool any_persistent_failure = false;
-  for (const auto & spec : quality_specs) {
-    if (is_persistently_failing(state, spec)) {
-      any_persistent_failure = true;
-      if (verbosity > 0) {log_quality_gap(state.env_id, state, spec);}
-      break;
-    }
-  }
-
-  if (!any_persistent_failure) {return;}
+  bool quarantined_new = false;
 
   for (const auto & cu : graph.computationUnits) {
+    // Only quarantine nodes that actually process data (skip source nodes)
     bool has_inputs = std::any_of(graph.transformations.begin(), graph.transformations.end(),
         [&](const TransformationSpec & tf) {return tf.label == cu.type && !tf.inPorts.empty();});
 
     if (has_inputs && !state.degradation_overlay_.is_degraded(cu.type)) {
       state.degradation_overlay_.degrade(cu.type, state.episode_count);
+      quarantined_new = true;
+
       if (verbosity > 0) {
         RCLCPP_WARN(nh_->get_logger(),
-                    "[Cooldown env=%u] CU type '%s' marked quality-degraded.",
-                    state.env_id, cu.type.c_str());
+                    "[Planner | Cooldown | Env:%u | Ep:%d] Quarantined degraded component: '%s'.",
+                    state.env_id, state.episode_count, cu.type.c_str());
       }
     }
   }
+  return quarantined_new;
 }
 
 Change ConfigurationPlannerCooldown::plan_with_quarantines(
-  const std::vector<TargetSpec> & targets,
-  const ComputationGraph & graph,
-  const FeasibilityMatrix & /* matrix */,
-  const std::vector<std::string> & protections,
-  const EpisodeState & state,
-  unsigned int verbosity)
+  const std::vector<TargetSpec> & targets, const ComputationGraph & graph,
+  const FeasibilityMatrix & /*matrix*/, const std::vector<std::string> & protections,
+  const EpisodeState & state, unsigned int verbosity)
 {
-  if (state.degradation_overlay_.empty()) {
-    return Change{};
-  }
+  if (state.degradation_overlay_.empty()) {return Change{};}
 
   ComputationGraph filtered_graph = state.filter_graph(graph);
-
-  if (filtered_graph.transformations.empty()) {
-    return Change{};
-  }
+  if (filtered_graph.transformations.empty()) {return Change{};}
 
   FeasibilityMatrix filtered_matrix(filtered_graph.transformations);
   Change best_change = ConfigurationPlannerBase::optimise(
@@ -176,7 +147,7 @@ Change ConfigurationPlannerCooldown::plan_with_quarantines(
 
   if (best_change.size() > 0 && verbosity > 0) {
     RCLCPP_INFO(nh_->get_logger(),
-                "[Cooldown env=%u ep=%d] Quality-filtered plan found (excluded %zu degraded type(s)).",
+                "[Planner | Cooldown | Env:%u | Ep:%d] Found optimal plan (Excluded %zu quarantined components).",
                 state.env_id, state.episode_count, state.degradation_overlay_.size());
   }
 
@@ -184,52 +155,20 @@ Change ConfigurationPlannerCooldown::plan_with_quarantines(
 }
 
 Change ConfigurationPlannerCooldown::plan_fallback(
-  const std::vector<TargetSpec> & targets,
-  const ComputationGraph & graph,
-  const FeasibilityMatrix & matrix,
-  const std::vector<std::string> & protections,
-  EpisodeState & state,
-  unsigned int verbosity)
+  const std::vector<TargetSpec> & targets, const ComputationGraph & graph,
+  const FeasibilityMatrix & matrix, const std::vector<std::string> & protections,
+  EpisodeState & state, unsigned int verbosity)
 {
   if (!state.degradation_overlay_.empty()) {
     if (verbosity > 0) {
       RCLCPP_WARN(nh_->get_logger(),
-                  "[Cooldown env=%u ep=%d] No quality-feasible alternative found."
-                  " Resetting degraded set; using best-effort plan.",
+                  "[Planner | Cooldown | Env:%u | Ep:%d] CRITICAL: No feasible alternatives. Lifting quarantine and running best-effort fallback.",
                   state.env_id, state.episode_count);
     }
     state.degradation_overlay_.clear();
   }
 
-  return ConfigurationPlannerBase::optimise(
-    targets, graph, matrix, protections, verbosity);
-}
-
-bool ConfigurationPlannerCooldown::is_persistently_failing(
-  const EpisodeState & state,
-  const QualitySpec & spec) const
-{
-  int checked = 0;
-  int failing = 0;
-  for (int i = static_cast<int>(state.observation_history.size()) - 1;
-    i >= 0 && checked < episode_budget_; --i)
-  {
-    const auto & obs = state.observation_history[static_cast<std::size_t>(i)];
-    if (obs.target_label != spec.target_label) {continue;}
-
-    const bool lat_ok = obs.measured_latency_ms <= spec.max_latency_ms;
-    const bool acc_ok = !obs.has_accuracy() ||
-      (obs.measured_accuracy >= spec.min_accuracy &&
-      obs.measured_accuracy <= spec.max_accuracy);
-    const bool tput_ok = obs.measured_throughput_hz >= spec.min_throughput_hz;
-
-    if (!(lat_ok && acc_ok && tput_ok)) {
-      ++failing;
-    }
-
-    ++checked;
-  }
-  return checked >= episode_budget_ && failing == checked;
+  return ConfigurationPlannerBase::optimise(targets, graph, matrix, protections, verbosity);
 }
 
 void ConfigurationPlannerCooldown::log_quality_gap(
@@ -239,18 +178,11 @@ void ConfigurationPlannerCooldown::log_quality_gap(
   const FilteredQuality * fq = state.get_filtered_estimate(qs.target_label);
   if (!fq) {return;}
 
-  const double acc_gap = qs.min_accuracy - fq->accuracy_mean;
-  const double lat_excess = fq->latency_mean_ms - qs.max_latency_ms;
-  const double tput_gap = qs.min_throughput_hz - fq->throughput_mean_hz;
-
   RCLCPP_WARN(nh_->get_logger(),
-              "[Cooldown env=%u] Persistent quality failure on '%s' after %d obs:"
-              " acc_gap=%.3f (mean=%.3f need≥%.3f),"
-              " lat_excess=%.1fms (mean=%.1fms need≤%.1fms),"
-              " tput_gap=%.2fHz (mean=%.2fHz need≥%.2fHz).",
-              env_id, qs.target_label.c_str(), episode_budget_, acc_gap, fq->accuracy_mean,
-              qs.min_accuracy, lat_excess, fq->latency_mean_ms, qs.max_latency_ms, tput_gap,
-              fq->throughput_mean_hz, qs.min_throughput_hz);
+              "[Planner | Cooldown | Env:%u | Ep:%d] Persistent failure on '%s'. Accuracy: %.2f (%.2f <= Need <= %.2f). Latency: %.1fms (Need <= %.1fms). Throughput: %.1fHz (Need >= %.1fHz).",
+              env_id, state.episode_count, qs.target_label.c_str(),
+              fq->accuracy_mean, qs.min_accuracy, qs.max_accuracy,
+              fq->latency_mean_ms, qs.max_latency_ms, fq->throughput_mean_hz, qs.min_throughput_hz);
 }
 
 }  // namespace dyknow

@@ -39,7 +39,11 @@ ConfigurationManagerExtended::ConfigurationManagerExtended(std::shared_ptr<dykno
     quality_planner_ = std::make_unique<ConfigurationPlannerBase>(nh, horizon);
     RCLCPP_INFO(nh->get_logger(), "Using cost-only planner");
   } else if (planner_type == "cooldown") {
-    quality_planner_ = std::make_unique<ConfigurationPlannerCooldown>(nh, horizon);
+    quality_planner_ = std::make_unique<ConfigurationPlannerCooldown>(
+      nh,
+      horizon,
+      /*episode_budget=*/nh->declare_parameter("episode_budget", 3),
+      /*cooldown_period=*/nh->declare_parameter("cooldown_period", 5));
     RCLCPP_INFO(nh->get_logger(), "Using cooldown planner");
   } else if (planner_type == "learned") {
     // quality_planner_ = std::make_unique<ConfigurationPlannerLearned>(nh);
@@ -54,7 +58,15 @@ ConfigurationManagerExtended::ConfigurationManagerExtended(std::shared_ptr<dykno
   if (repair_period > 0.0) {
     repair_timer_ = nh->create_wall_timer(std::chrono::duration<double>(repair_period),
         [this]() {this->trigger_repair_all();});
+    stop_timer();
     RCLCPP_INFO(nh->get_logger(), "Repair timer: %.1f s", repair_period);
+  }
+}
+
+ConfigurationManagerExtended::~ConfigurationManagerExtended()
+{
+  if (repair_timer_) {
+    repair_timer_->cancel();
   }
 }
 
@@ -70,11 +82,20 @@ void ConfigurationManagerExtended::addTargetExtendedCallback(
   for (const auto & qoi_target : req->qoi_targets) {
     QualitySpec spec;
     spec.target_label = qoi_target.target.label;
-    spec.max_latency_ms = qoi_target.max_latency_ms;
+
     spec.min_throughput_hz = qoi_target.min_throughput_hz;
     spec.min_accuracy = qoi_target.min_accuracy;
-    spec.max_accuracy = qoi_target.max_accuracy;
-    spec.max_cost = qoi_target.max_cost;
+
+    // JSON defaults to 0.0!!
+    spec.max_latency_ms = qoi_target.max_latency_ms > 0.0 ?
+      qoi_target.max_latency_ms : std::numeric_limits<double>::infinity();
+
+    spec.max_accuracy = qoi_target.max_accuracy > 0.0 ?
+      qoi_target.max_accuracy : std::numeric_limits<double>::infinity();
+
+    spec.max_cost = qoi_target.max_cost > 0.0 ?
+      qoi_target.max_cost : std::numeric_limits<double>::infinity();
+
     set_quality_spec(req->envid, spec);
 
     legacy_req->targets.push_back(qoi_target.target);
@@ -108,6 +129,11 @@ void ConfigurationManagerExtended::addTargetExtendedCallback(
   ConfigurationManager::addTargetCallback(legacy_req, legacy_res);
 
   res->success = legacy_res->success;
+
+  if (res->success) {
+    start_timer();
+  }
+
   return;
 }
 
@@ -168,6 +194,10 @@ void ConfigurationManagerExtended::removeTargetExtendedCallback(
                   label.c_str(), req->envid);
     }
   }
+
+  if (target_to_envs_.empty()) {
+    stop_timer();
+  }
 }
 
 void ConfigurationManagerExtended::set_quality_spec(unsigned int env_id, QualitySpec spec)
@@ -181,22 +211,22 @@ void ConfigurationManagerExtended::set_quality_spec(unsigned int env_id, Quality
   quality_specs_[env_id].push_back(std::move(spec));
 }
 
-void ConfigurationManagerExtended::clear_quality_specs(unsigned int env_id)
-{
-  if (quality_specs_.find(env_id) != quality_specs_.end()) {
-    for (const auto & spec : quality_specs_[env_id]) {
-      auto & env_list = target_to_envs_[spec.target_label];
+// void ConfigurationManagerExtended::clear_quality_specs(unsigned int env_id)
+// {
+//   if (quality_specs_.find(env_id) != quality_specs_.end()) {
+//     for (const auto & spec : quality_specs_[env_id]) {
+//       auto & env_list = target_to_envs_[spec.target_label];
 
-      // Remove this env_id from the routing list
-      env_list.erase(
-        std::remove(env_list.begin(), env_list.end(), env_id),
-        env_list.end()
-      );
-    }
-  }
+//       // Remove this env_id from the routing list
+//       env_list.erase(
+//         std::remove(env_list.begin(), env_list.end(), env_id),
+//         env_list.end()
+//       );
+//     }
+//   }
 
-  quality_specs_.erase(env_id);
-}
+//   quality_specs_.erase(env_id);
+// }
 
 const EpisodeState * ConfigurationManagerExtended::get_episode_state(unsigned int env_id) const
 {
@@ -239,14 +269,15 @@ void ConfigurationManagerExtended::processRepairs()
         state.observation_history.clear();
       } else {
         if (VERBOSITY > 0) {
-          RCLCPP_INFO(nh->get_logger(), "Legacy plan re-affirmed. No structural changes, keeping filters intact.");
+          RCLCPP_INFO(nh->get_logger(),
+              "Legacy plan re-affirmed. No structural changes, keeping filters intact.");
         }
       }
 
       RCLCPP_INFO(nh->get_logger(), "Applied Change: %s", delta.log().c_str());
-      
+
       state.last_deployed_change = delta;
-  
+
       enqueue(std::pair<int, Change>(static_cast<int>(id), delta));
     }
 
@@ -314,7 +345,8 @@ void ConfigurationManagerExtended::on_quality_observation(
   auto it = target_to_envs_.find(msg->target_label);
 
   if (it == target_to_envs_.end() || it->second.empty()) {
-    RCLCPP_INFO(nh->get_logger(), "Dropping quality observation for target '%s'", msg->target_label.c_str());
+    RCLCPP_INFO(nh->get_logger(), "Dropping quality observation for target '%s'",
+        msg->target_label.c_str());
     return; // Fast-fail: nobody is listening to this target. Drop the message.
   }
 
@@ -330,6 +362,22 @@ void ConfigurationManagerExtended::on_quality_observation(
 
   for (unsigned int env_id : it->second) {
     update_quality_observation(env_id, obs);
+  }
+}
+
+void ConfigurationManagerExtended::start_timer()
+{
+  if (repair_timer_ && repair_timer_->is_canceled()) {
+    repair_timer_->reset();
+    RCLCPP_INFO(nh->get_logger(), "Active targets detected. Repair timer STARTED.");
+  }
+}
+
+void ConfigurationManagerExtended::stop_timer()
+{
+  if (repair_timer_ && !repair_timer_->is_canceled()) {
+    repair_timer_->cancel();
+    RCLCPP_INFO(nh->get_logger(), "No active targets. Repair timer STOPPED to save CPU.");
   }
 }
 

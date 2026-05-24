@@ -36,6 +36,8 @@ static QualitySpec make_spec(const std::string & target_label, double min_acc = 
   QualitySpec spec;
   spec.target_label = target_label;
   spec.min_accuracy = min_acc;
+  spec.max_accuracy = std::numeric_limits<double>::infinity();
+  spec.max_latency_ms = std::numeric_limits<double>::infinity();
   return spec;
 }
 
@@ -224,13 +226,13 @@ TEST(EpisodeStateKalman, A6_ObservationHistoryCappedAt100)
 TEST(EpisodeStateKalman, A7_BeginEpisodeIncrementsEpisodeCount)
 {
   EpisodeState state;
-  EXPECT_EQ(state.episode_count, 0);
+  EXPECT_EQ(state.episode_count, -1);
   state.begin_episode();
-  EXPECT_EQ(state.episode_count, 1);
+  EXPECT_EQ(state.episode_count, 0);
 }
 
 
-// ── Group B — ConfigurationPlannerRHO ─────────────────────────────────────────
+// ── Group B — ConfigurationPlannerCooldown ─────────────────────────────────────────
 
 // B1: First episode (episode_count=0) always runs the planner — no skip check.
 TEST(ConfigurationPlannerCooldown, B1_FirstEpisodeAlwaysRunsPlanner)
@@ -241,7 +243,8 @@ TEST(ConfigurationPlannerCooldown, B1_FirstEpisodeAlwaysRunsPlanner)
   auto tg = make_graph();
   EpisodeState state;
   state.env_id = 0;
-  // episode_count == 0 → skip guard does not fire
+
+  state.episode_count = 0;
 
   QualitySpec spec = make_spec("output", 0.5);
   Change c = planner.optimise(tg.targets, {spec}, tg.graph, tg.matrix, {}, state, 1);
@@ -361,44 +364,34 @@ TEST(ConfigurationPlannerCooldown, B6_StrategyBClearsDegradedAndReturnsBestEffor
   EXPECT_GT(c.size(), 0);
 }
 
-// B7: Kalman state accumulates across episodes (regression for filter-reset bug).
-//
-// Without the Phase 0 fix, each replan call reset the Kalman filter to
-// P=1e6.  This test verifies the three-episode accumulation path:
-//   Episode 1 (count=0): 1 bad obs → always plans (no skip guard at count=0)
-//   Episode 2 (count=1): 1 bad obs → skip guard fires, will_satisfy=false → plans
-//   Episode 3 (count=2): 3 obs accumulated → is_persistently_failing=true
-//                        → degraded set non-empty, source NOT in degraded
-TEST(ConfigurationPlannerCooldown, B7_KalmanAccumulatesAcrossEpisodes)
+// B7: Kalman state accumulates across episodes and the Grace Period blocks early teardown.
+TEST(ConfigurationPlannerCooldown, B7_GracePeriodBlocksEarlyTeardown)
 {
   auto nh = make_node();
-  ConfigurationPlannerCooldown planner(nh);
+
+  // Initialize with Grace Period = 5 observations
+  ConfigurationPlannerCooldown planner(nh, 10, 5, 10);
 
   auto tg = make_graph();
   QualitySpec spec = make_spec("output", 0.5);
 
   EpisodeState state;
   state.env_id = 0;
+  state.episode_count = 1; // Not the boot episode
 
-  // Episode 1: episode_count=0, skip guard inactive
-  inject_obs(state, spec, 0.2, 0.05, 1);
+  // Phase 1: Inject 4 bad observations. Grace period is 5.
+  inject_obs(state, spec, 0.2, 0.05, 4);
   Change c1 = planner.optimise(tg.targets, {spec}, tg.graph, tg.matrix, {}, state, 1);
-  EXPECT_GT(c1.size(), 0);
-  state.episode_count = 1;
 
-  // Episode 2: episode_count=1, skip guard fires but will_satisfy=false
+  // Expect NO change. The planner knows the Kalman filter hasn't settled yet.
+  EXPECT_EQ(c1.size(), 0);
+
+  // Phase 2: Inject 1 more bad observation. Total = 5. Grace period ends.
   inject_obs(state, spec, 0.2, 0.05, 1);
   Change c2 = planner.optimise(tg.targets, {spec}, tg.graph, tg.matrix, {}, state, 1);
+
+  // Expect a plan! The Grace Period is over and the data is bad.
   EXPECT_GT(c2.size(), 0);
-  state.episode_count = 2;
-
-  // Episode 3: 3 observations accumulated → is_persistently_failing=true
-  inject_obs(state, spec, 0.2, 0.05, 1);
-  planner.optimise(tg.targets, {spec}, tg.graph, tg.matrix, {}, state, 1);
-
-  const auto & degraded = state.degradation_overlay_.get_records();
-  EXPECT_FALSE(degraded.empty());                 // persistent failure detected
-  EXPECT_EQ(degraded.count("source"), 0u);        // source CU guard still valid
 }
 
 // B8: Degraded state persists across episodes and expires after cooldown.
@@ -429,6 +422,64 @@ TEST(ConfigurationPlannerCooldown, B8_DegradedStatePersistsAcrossEpisodes)
   inject_obs(state, spec, 0.9, 0.05, 3);
   planner.optimise(tg.targets, {spec}, tg.graph, tg.matrix, {}, state, 1);
   EXPECT_FALSE(state.degradation_overlay_.is_degraded("cheap_proc"));
+}
+
+// ── Group C — ConfigurationPlannerCooldown ─────────────────────────────────────────
+
+TEST(ConfigurationPlannerCooldown, C1_FullMapekLifecycle)
+{
+  auto nh = make_node();
+
+  // Initialize with: Horizon=10, GracePeriod=5 obs, Cooldown=10 eps
+  ConfigurationPlannerCooldown planner(nh, 10, 5, 10);
+
+  auto tg = make_graph();
+  // Target: Must maintain 0.8 accuracy
+  QualitySpec spec = make_spec("output", 0.8);
+  EpisodeState state;
+  state.env_id = 0;
+
+  // --- PHASE 1: Initial Deploy ---
+  state.episode_count = 0;
+  Change c1 = planner.optimise(tg.targets, {spec}, tg.graph, tg.matrix, {}, state, 1);
+  EXPECT_GT(c1.size(), 0); // Deploys cheap_proc
+
+  // Simulate ConfigurationManagerExtended clearing history after a topology change
+  state.observation_history.clear();
+
+  // --- PHASE 2: Grace Period (Stable, no planning) ---
+  state.episode_count = 1;
+  // Inject 3 good observations. Because 3 < 5 (Grace Period), planner should skip.
+  inject_obs(state, spec, 1.0, 0.05, 3);
+  Change c2 = planner.optimise(tg.targets, {spec}, tg.graph, tg.matrix, {}, state, 1);
+  EXPECT_EQ(c2.size(), 0); // Empty change = System is stable
+
+  // --- PHASE 3: Jamming / Quarantine ---
+  // Inject 3 bad observations. Total obs is now 6 (Crosses the Grace Period).
+  inject_obs(state, spec, 0.0, 0.01, 3);
+
+  // The Kalman filter will now definitively report will_satisfy = false.
+  Change c3 = planner.optimise(tg.targets, {spec}, tg.graph, tg.matrix, {}, state, 1);
+  EXPECT_GT(c3.size(), 0); // Quality fell, forces replan
+  EXPECT_TRUE(state.degradation_overlay_.is_degraded("cheap_proc")); // Component quarantined!
+
+  state.observation_history.clear(); // Manager resets history on pipeline swap
+
+  // --- PHASE 4: HQ Stabilization ---
+  state.episode_count = 2;
+  // Inject 6 good observations to surpass grace period and prove the new HQ config is stable
+  inject_obs(state, spec, 1.0, 0.05, 6);
+  Change c4 = planner.optimise(tg.targets, {spec}, tg.graph, tg.matrix, {}, state, 1);
+  EXPECT_EQ(c4.size(), 0); // Empty change = System stabilized in HQ mode
+
+  // --- PHASE 5: Cooldown Expiration & Revert ---
+  // The degradation happened at episode 1. Cooldown is 10.
+  // We jump to episode 11 to simulate time passing.
+  state.episode_count = 11;
+  Change c5 = planner.optimise(tg.targets, {spec}, tg.graph, tg.matrix, {}, state, 1);
+
+  EXPECT_FALSE(state.degradation_overlay_.is_degraded("cheap_proc")); // Pardon granted
+  EXPECT_GT(c5.size(), 0); // Reverts back to cheap_proc because it costs less!
 }
 
 
