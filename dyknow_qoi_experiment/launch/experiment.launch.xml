@@ -1,0 +1,18 @@
+<launch>
+    <node pkg="rclcpp_components" exec="component_container" name="ComponentManager" output="screen"/>
+    
+    <node pkg="dyknow_qoi_manager" exec="manager_node" name="manager_node" output="screen">
+        <param name="planner_type" value="cooldown"/>
+        <param name="episode_budget" value="10"/>
+        <param name="cooldown_period" value="20"/>
+        <param name="repair_period_s" value="10.0"/>
+    </node>
+    
+    <load_composable_node target="ComponentManager">
+        <composable_node pkg="dyknow_qoi_monitor" plugin="dyknow::MonitorNode" name="qoi_monitor_node" />
+    </load_composable_node>
+
+    <node pkg="dyknow_qoi_experiment" exec="detection_visualiser_node.py" name="detection_visualiser_node" output="screen"/>
+
+    <include file="$(find-pkg-share dyknow_qoi_experiment)/launch/experiment.launch.py"/>
+</launch>

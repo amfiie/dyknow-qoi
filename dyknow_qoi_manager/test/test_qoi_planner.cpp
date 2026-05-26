@@ -455,6 +455,7 @@ TEST(ConfigurationPlannerCooldown, C1_FullMapekLifecycle)
   EXPECT_EQ(c2.size(), 0); // Empty change = System is stable
 
   // --- PHASE 3: Jamming / Quarantine ---
+  state.episode_count = 2;
   // Inject 3 bad observations. Total obs is now 6 (Crosses the Grace Period).
   inject_obs(state, spec, 0.0, 0.01, 3);
 
@@ -466,16 +467,16 @@ TEST(ConfigurationPlannerCooldown, C1_FullMapekLifecycle)
   state.observation_history.clear(); // Manager resets history on pipeline swap
 
   // --- PHASE 4: HQ Stabilization ---
-  state.episode_count = 2;
+  state.episode_count = 3;
   // Inject 6 good observations to surpass grace period and prove the new HQ config is stable
   inject_obs(state, spec, 1.0, 0.05, 6);
   Change c4 = planner.optimise(tg.targets, {spec}, tg.graph, tg.matrix, {}, state, 1);
   EXPECT_EQ(c4.size(), 0); // Empty change = System stabilized in HQ mode
 
   // --- PHASE 5: Cooldown Expiration & Revert ---
-  // The degradation happened at episode 1. Cooldown is 10.
-  // We jump to episode 11 to simulate time passing.
-  state.episode_count = 11;
+  // The degradation happened at episode 2. Cooldown is 10.
+  // We jump to episode 12 to simulate time passing.
+  state.episode_count = 12;
   Change c5 = planner.optimise(tg.targets, {spec}, tg.graph, tg.matrix, {}, state, 1);
 
   EXPECT_FALSE(state.degradation_overlay_.is_degraded("cheap_proc")); // Pardon granted

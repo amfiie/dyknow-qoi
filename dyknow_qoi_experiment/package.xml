@@ -1,0 +1,33 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>dyknow_qoi_experiment</name>
+  <version>0.0.0</version>
+  <description>TODO: Package description</description>
+  <maintainer email="marha066@student.liu.se">marha066</maintainer>
+  <license>TODO: License declaration</license>
+  
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>rclcpp</depend>
+  <depend>rclcpp_components</depend>
+  <depend>dyknow_node</depend>
+  <depend>dyknow_analytics</depend>
+  <depend>composition_interfaces</depend>
+  <depend>sensor_msgs</depend>
+  <depend>cv_bridge</depend>
+  <depend>opencv</depend>
+  <depend>dyknow_qoi_manager</depend>
+  <depend>dyknow_qoi_monitor</depend>
+  <depend>dyknow_qoi_interfaces</depend>
+  <depend>pluginlib</depend>
+  <depend>ament_index_cpp</depend>
+
+  <depend>python3-opencv</depend>
+  <depend>python3-matplotlib</depend>
+  <depend>python3-numpy</depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

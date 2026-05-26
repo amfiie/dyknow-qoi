@@ -1,0 +1,7 @@
+<library path="dyknow_qoi_experiment">
+  
+  <class type="InliersExtractorBridge" base_class_type="dyknow::ExtractorPluginBase">
+    <description>Extracts a confidence score from using inlier ratio from sift target detections.</description>
+  </class>
+
+</library>

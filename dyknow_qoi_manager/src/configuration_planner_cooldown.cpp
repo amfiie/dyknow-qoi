@@ -113,7 +113,7 @@ bool ConfigurationPlannerCooldown::update_quarantines(
   bool quarantined_new = false;
 
   for (const auto & cu : graph.computationUnits) {
-    // Only quarantine nodes that actually process data (skip source nodes)
+    // Only quarantine nodes that actually process data (i.e. sink nodes, skip source nodes)
     bool has_inputs = std::any_of(graph.transformations.begin(), graph.transformations.end(),
         [&](const TransformationSpec & tf) {return tf.label == cu.type && !tf.inPorts.empty();});
 
