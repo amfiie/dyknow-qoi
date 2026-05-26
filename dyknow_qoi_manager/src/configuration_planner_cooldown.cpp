@@ -25,7 +25,7 @@ Change ConfigurationPlannerCooldown::optimise(
                   env_id, state.episode_count, static_cast<int>(state.observation_history.size()));
 
   // TRIGGER 1: First boot
-  if (state.episode_count == 0) {
+  if (state.episode_count <= 2) {
     force_replan = true;
   }
 

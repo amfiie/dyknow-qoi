@@ -84,6 +84,8 @@ void SiftMatcherSink::imageCallback(std::shared_ptr<sensor_msgs::msg::Image> & m
   detection_msg.is_detected = false;
   detection_msg.bounding_box.points.clear(); 
 
+  std::vector<cv::Point2f> transformed_corners;
+
   if (good_matches.size() > 4) {
       std::vector<cv::Point2f> src_pts;
       std::vector<cv::Point2f> dst_pts;
@@ -113,8 +115,6 @@ void SiftMatcherSink::imageCallback(std::shared_ptr<sensor_msgs::msg::Image> & m
                   cv::Point2f(w - 1, h - 1),
                   cv::Point2f(w - 1, 0)
               };
-
-              std::vector<cv::Point2f> transformed_corners;
               
               // 3. Apply the M matrix to the template corners
               cv::perspectiveTransform(template_corners, transformed_corners, M);
@@ -133,8 +133,41 @@ void SiftMatcherSink::imageCallback(std::shared_ptr<sensor_msgs::msg::Image> & m
       }
   }
 
+  double y1 = 535;
+  double y2 = 685;
+  double x1 = 405;
+  double x2 = 555;
+
+  if (detection_msg.is_detected) {
+      std::vector<cv::Point2f> ground_truth = {
+          cv::Point2f(x1, y1), cv::Point2f(x1, y2), 
+          cv::Point2f(x2, y2), cv::Point2f(x2, y1)
+      };
+      detection_msg.iou = static_cast<float>(calculateIoU(transformed_corners, ground_truth));
+  } else {
+      detection_msg.iou = 0.0f; // Explicitly 0 if not detected
+  }
+
   // Publish the message (whether detected or not, the planner needs the telemetry!)
   pub_.publish(detection_msg);
+}
+
+double SiftMatcherSink::calculateIoU(const std::vector<cv::Point2f>& pred, const std::vector<cv::Point2f>& gt) {
+  cv::Mat mask1 = cv::Mat::zeros(1000, 1000, CV_8UC1);
+  cv::Mat mask2 = cv::Mat::zeros(1000, 1000, CV_8UC1);
+
+  // Fill polygons
+  std::vector<cv::Point> p1, p2;
+  for(auto& p : pred) p1.push_back(cv::Point(static_cast<int>(p.x), static_cast<int>(p.y)));
+  for(auto& p : gt) p2.push_back(cv::Point(static_cast<int>(p.x), static_cast<int>(p.y)));
+  
+  cv::fillConvexPoly(mask1, p1, cv::Scalar(255));
+  cv::fillConvexPoly(mask2, p2, cv::Scalar(255));
+
+  cv::Mat intersect = mask1 & mask2;
+  cv::Mat union_mask = mask1 | mask2;
+
+  return (double)cv::countNonZero(intersect) / cv::countNonZero(union_mask);
 }
 
 } // namespace dyknow_qoi_experiment

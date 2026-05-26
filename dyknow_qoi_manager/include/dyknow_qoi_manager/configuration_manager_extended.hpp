@@ -13,6 +13,7 @@
 #include "dyknow_qoi_interfaces/srv/manage_monitor.hpp"
 #include "dyknow_qoi_manager/episode_state.hpp"
 #include "dyknow_qoi_monitor/quality_spec.hpp"
+#include "dyknow_interfaces/srv/repair.hpp"
 
 
 namespace dyknow
@@ -41,6 +42,8 @@ private:
   void trigger_repair_all();
   void on_quality_observation(const dyknow_qoi_interfaces::msg::Quality::SharedPtr msg);
 
+  void startPlanningCallback(const std::shared_ptr<dyknow_interfaces::srv::Repair::Request> req, std::shared_ptr<dyknow_interfaces::srv::Repair::Response> res);
+
   void start_timer();
   void stop_timer();
 
@@ -51,6 +54,8 @@ private:
 
   rclcpp::Subscription<dyknow_qoi_interfaces::msg::Quality>::SharedPtr quality_obs_sub_;
   rclcpp::TimerBase::SharedPtr repair_timer_;
+
+  rclcpp::Service<dyknow_interfaces::srv::Repair>::SharedPtr startPlanningService;
 
   std::unique_ptr<ConfigurationPlannerBase> quality_planner_;
   std::map<unsigned int, EpisodeState> episode_states_;

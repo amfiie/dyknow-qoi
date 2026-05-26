@@ -13,8 +13,8 @@ ADD_TF = (
     "    out_ports: ['/1'],"
     "    in_ports: [],"
     "    tags: [{port: '/1', tag: 'image_raw'}],"
-    "    cost: 1,"
-    "    upkeep_cost: 0.1,"
+    "    cost: 1.5,"
+    "    upkeep_cost: 0.15,"
     "    is_protected: true,"
     "    environment: 0"
     "  },"
@@ -30,8 +30,8 @@ ADD_TF = (
     "       {port: '_1', tag: 'image_raw'}, "
     "       {port: '/1', tag: 'image_filtered'}"
     "    ],"
-    "    cost: 1,"
-    "    upkeep_cost: 0.1,"
+    "    cost: 0.8,"
+    "    upkeep_cost: 0.45,"
     "    is_protected: false,"
     "    environment: 0"
     "  },"
@@ -49,8 +49,8 @@ ADD_TF = (
     "       {port: '_1', tag: 'image_raw'}, "
     "       {port: '/1', tag: 'image_filtered'}"
     "    ],"
-    "    cost: 1,"
-    "    upkeep_cost: 0.2,"
+    "    cost: 0.8,"
+    "    upkeep_cost: 0.6,"
     "    is_protected: false,"
     "    environment: 0"
     "  },"
@@ -66,8 +66,8 @@ ADD_TF = (
     "       {port: '_1', tag: 'image_filtered'}, "
     "       {port: '/1', tag: 'target_detection'}"
     "    ],"
-    "    cost: 1,"
-    "    upkeep_cost: 0.1,"
+    "    cost: 0.9,"
+    "    upkeep_cost: 1.0,"
     "    is_protected: true,"
     "    environment: 0"
     "  }"
@@ -81,7 +81,7 @@ ADD_QOI_TARGET = (
     "qoi_targets: ["
     "   {"
     "       target: {label: 'target_detection', tag: 'target_detection', topic: '/target_detection', environment: 0},"
-    "       min_accuracy: 0.8,"
+    "       min_accuracy: 0.75,"
     "       extractor_type: 'InliersExtractorBridge'"
     "   }"
     "],"
@@ -122,7 +122,7 @@ def generate_launch_description():
                 output="screen",    
             )
         ]),
-        TimerAction(period=7.0, actions=[
+        TimerAction(period=10.0, actions=[
             ExecuteProcess(
                 cmd=[
                     "ros2", "service", "call",
@@ -133,11 +133,11 @@ def generate_launch_description():
                 output="screen",
             ),
         ]),
-        TimerAction(period=9.0, actions=[
+        TimerAction(period=15.0, actions=[
             ExecuteProcess(
                 cmd=[
                     "ros2", "service", "call",
-                    "/repair",
+                    "/start_planning",
                     "dyknow_interfaces/srv/Repair",
                     REPAIR,
                 ],

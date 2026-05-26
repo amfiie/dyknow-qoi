@@ -19,6 +19,7 @@ public:
 
 private:
   void imageCallback(std::shared_ptr<sensor_msgs::msg::Image> & msg);
+  double calculateIoU(const std::vector<cv::Point2f>& pred, const std::vector<cv::Point2f>& gt);
   
   dyknow::Publisher pub_;
   dyknow::Subscriber sub_;

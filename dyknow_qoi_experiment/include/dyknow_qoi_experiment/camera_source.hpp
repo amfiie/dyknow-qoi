@@ -23,8 +23,8 @@ private:
     std::shared_ptr<dyknow::Node> node;
 
     cv::Mat frame_;
-    double alpha_ = 1.0;
-    double decrement_ = 0.01;
+    rclcpp::Time start_time_;
+    bool first_frame_ = true;
 };
 
 } // namespace dyknow_qoi_experiment

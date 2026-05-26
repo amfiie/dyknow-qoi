@@ -35,10 +35,45 @@ rclcpp::node_interfaces::NodeBaseInterface::SharedPtr CameraSource::get_node_bas
 
 void CameraSource::timerCallback()
 {
+    // 1. Initialize the start time on the very first frame
+    if (first_frame_) {
+        start_time_ = node->now();
+        first_frame_ = false;
+        RCLCPP_INFO(node->get_logger(), "Starting 90-second Alpha-Fade Scenario!");
+    }
+
+    // 2. Calculate elapsed time and loop it every 90 seconds
+    double elapsed_seconds = (node->now() - start_time_).seconds();
+    double cycle_time = std::fmod(elapsed_seconds, 90.0);
+
+    double alpha = 1.0;
+
+    // 3. The Transition Logic
+    if (cycle_time < 27.0) {
+        // Phase 1: Stable Daylight
+        alpha = 1.0;
+    } 
+    else if (cycle_time < 30.0) {
+        // Transition 1: Fast fade down (1.0 to 0.2 over 3 seconds)
+        double progress = (cycle_time - 27.0) / 3.0; // Goes from 0.0 to 1.0
+        alpha = 1.0 - (progress * 0.8);
+    } 
+    else if (cycle_time < 57.0) {
+        // Phase 2: Stable Darkness
+        alpha = 0.2;
+    } 
+    else if (cycle_time < 60.0) {
+        // Transition 2: Fast fade up (0.2 to 1.0 over 3 seconds)
+        double progress = (cycle_time - 57.0) / 3.0; // Goes from 0.0 to 1.0
+        alpha = 0.2 + (progress * 0.8);
+    } 
+    else {
+        // Phase 3: Stable Daylight
+        alpha = 1.0;
+    }
+
     cv::Mat scaled;
-    cv::convertScaleAbs(frame_, scaled, alpha_, 0);
-    alpha_ -= decrement_;
-    if (alpha_ < 0.2) {alpha_ = 1.0;}
+    cv::convertScaleAbs(frame_, scaled, alpha, 0);
 
     std_msgs::msg::Header header;
     header.stamp = this->node->get_clock()->now();

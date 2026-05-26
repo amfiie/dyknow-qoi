@@ -9,6 +9,7 @@ namespace dyknow
 
 ConfigurationManagerExtended::ConfigurationManagerExtended(std::shared_ptr<dyknow::Node> & nh)
 : dyknow::ConfigurationManager(nh)
+, startPlanningService(nh->create_service<dyknow_interfaces::srv::Repair>("start_planning", std::bind(&ConfigurationManagerExtended::startPlanningCallback, this, std::placeholders::_1, std::placeholders::_2)))
 {
   // Override the base class's add/remove target services with our extended versions
   // that also manage quality specs and qualiy monitoring.
@@ -129,10 +130,6 @@ void ConfigurationManagerExtended::addTargetExtendedCallback(
   ConfigurationManager::addTargetCallback(legacy_req, legacy_res);
 
   res->success = legacy_res->success;
-
-  if (res->success) {
-    start_timer();
-  }
 
   return;
 }
@@ -363,6 +360,14 @@ void ConfigurationManagerExtended::on_quality_observation(
   for (unsigned int env_id : it->second) {
     update_quality_observation(env_id, obs);
   }
+}
+
+void ConfigurationManagerExtended::startPlanningCallback(const std::shared_ptr<dyknow_interfaces::srv::Repair::Request> req, std::shared_ptr<dyknow_interfaces::srv::Repair::Response> res)
+{
+  RCLCPP_INFO(nh->get_logger(), "Starting Planning ...");
+  start_timer();
+  res->success = true;
+  return;
 }
 
 void ConfigurationManagerExtended::start_timer()

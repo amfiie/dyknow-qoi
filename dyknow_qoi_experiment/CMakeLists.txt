@@ -82,6 +82,7 @@ install(
 
 install(PROGRAMS
   src/detection_visualiser_node.py
+  src/metrics_logger_node.py
   DESTINATION lib/${PROJECT_NAME}
 )
 
