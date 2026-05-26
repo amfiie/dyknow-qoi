@@ -3,9 +3,9 @@
     
     <node pkg="dyknow_qoi_manager" exec="manager_node" name="manager_node" output="screen">
         <param name="planner_type" value="cooldown"/>
-        <param name="episode_budget" value="10"/>
-        <param name="cooldown_period" value="20"/>
-        <param name="repair_period_s" value="10.0"/>
+        <param name="episode_budget" value="5"/>
+        <param name="cooldown_period" value="8"/>
+        <param name="repair_period_s" value="1.0"/>
     </node>
     
     <load_composable_node target="ComponentManager">

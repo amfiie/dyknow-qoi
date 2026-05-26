@@ -114,10 +114,10 @@ bool ConfigurationPlannerCooldown::update_quarantines(
 
   for (const auto & cu : graph.computationUnits) {
     // Only quarantine nodes that actually process data (i.e. sink nodes, skip source nodes)
-    bool has_inputs = std::any_of(graph.transformations.begin(), graph.transformations.end(),
-        [&](const TransformationSpec & tf) {return tf.label == cu.type && !tf.inPorts.empty();});
+    bool is_protected = std::any_of(graph.transformations.begin(), graph.transformations.end(),
+        [&](const TransformationSpec & tf) {return tf.label == cu.type && tf.is_protected;});
 
-    if (has_inputs && !state.degradation_overlay_.is_degraded(cu.type)) {
+    if (!is_protected && !state.degradation_overlay_.is_degraded(cu.type)) {
       state.degradation_overlay_.degrade(cu.type, state.episode_count);
       quarantined_new = true;
 
