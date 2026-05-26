@@ -1,0 +1,10 @@
+{
+    "Total_Observations": 577,
+    "Total_Reconfigs": 5,
+    "QSR_Quality_Satisfaction_Rate": 0.9099,
+    "URR_Unnecessary_Reconfig_Rate": 0.8,
+    "MTTR_Mean_Time_To_Recovery_s": 1.1134,
+    "Tplan_Mean_Planning_Time_s": 0.0004,
+    "C_Mean_Pipeline_Cost": 38.85,
+    "IoU_Mean": 0.89
+}
