@@ -55,7 +55,7 @@ public:
 
 protected:
   double labourCost(const TransformationSpec & spec) const {return spec.cost;}
-  double upkeepCost(const TransformationSpec & spec) const {return spec.upkeep_cost;}
+  double upkeepCost(const TransformationSpec & spec) const {return spec.upkeep;}
 
   std::shared_ptr<dyknow::Node> nh_;
   int horizon_;  ///< H in de Leng cost formula (episodes to amortise over)

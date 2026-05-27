@@ -127,7 +127,7 @@ void expand_reuse_candidates(
       spec.inPorts = candidate_spec.inPorts;
       spec.tags = candidate_spec.tags;
       spec.cost = candidate_spec.cost;
-      spec.upkeep_cost = candidate_spec.upkeep_cost;
+      spec.upkeep = candidate_spec.upkeep;
       spec.id = candidate_spec.id;
       spec.outPorts = candidate_spec.outPorts;
 

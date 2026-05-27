@@ -93,13 +93,13 @@ static TestGraph make_graph(bool exp_running = false)
   cheap_proc.inPorts = {"_1"};
   cheap_proc.outPorts = {"/1"};
   cheap_proc.tags = {{"_1", "raw"}, {"/1", "out"}};
-  cheap_proc.upkeep_cost = 0.1;  // spawn=1.0: total = 1.0 + 10×0.1 = 2.0 (B8)
+  cheap_proc.upkeep = 0.1;  // spawn=1.0: total = 1.0 + 10×0.1 = 2.0 (B8)
 
   TransformationSpec exp_proc(2, "exp_proc", NODE, 2.0);
   exp_proc.inPorts = {"_1"};
   exp_proc.outPorts = {"/1"};
   exp_proc.tags = {{"_1", "raw"}, {"/1", "out"}};
-  exp_proc.upkeep_cost = 0.5;   // reuse:       total = 10×0.5 = 5.0   (B8)
+  exp_proc.upkeep = 0.5;   // reuse:       total = 10×0.5 = 5.0   (B8)
 
   std::vector<TransformationSpec> library = {source, cheap_proc, exp_proc};
 

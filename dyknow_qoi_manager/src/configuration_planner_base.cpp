@@ -65,9 +65,17 @@ Change ConfigurationPlannerBase::optimise(
   //   reuse cost =               H × upkeep(spec)    — running CU, no labour
   CostModel costs{
     [this](const TransformationSpec & spec) {
+      // RCLCPP_INFO(nh_->get_logger(),
+      //   "[Planner | Base] Spawn Cost - TF: %s, Horizon: %d, Cost: %f, Labour: %f, Upkeep: %f.",
+      //   spec.label.c_str(), horizon_, labourCost(spec) + horizon_ * upkeepCost(spec), labourCost(spec), upkeepCost(spec));
+
       return labourCost(spec) + horizon_ * upkeepCost(spec);
     },
     [this](const TransformationSpec & spec) {
+      // RCLCPP_INFO(nh_->get_logger(),
+      //   "[Planner | Base] Reuse Cost - TF: %s, Horizon: %d, Cost: %f, Labour: %f, Upkeep: %f..",
+      //   spec.label.c_str(), horizon_, horizon_ * upkeepCost(spec), labourCost(spec), upkeepCost(spec));
+
       return horizon_ * upkeepCost(spec);
     }
   };
