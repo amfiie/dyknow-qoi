@@ -3,6 +3,7 @@
 #include <functional>
 #include <memory>
 #include <vector>
+#include <utility>
 
 #include "dyknow_manager/change.hpp"
 #include "dyknow_manager/environment.hpp"
@@ -37,7 +38,7 @@ public:
   /// Returns an empty Change if no feasible plan exists.
   ///
   /// @param matrix  Non-const: FeasibilityMatrix::getValid() / decode() are non-const methods.
-  virtual Change find(
+  virtual std::pair<dyknow::Change, dyknow::PlanNode*> find(
     const std::vector<TargetSpec> & targets,
     const ComputationGraph & graph,
     FeasibilityMatrix & matrix,

@@ -74,6 +74,9 @@ struct EpisodeState
 
   // ── Last episode result ────────────────────────────────────────────────────
   Change last_deployed_change;
+  bool quality_satisfied = false;
+
+  int last_change_episode_count = -1;
   double cumulative_reward = 0.0;
   bool last_episode_satisfied = true; // Legacy fallback flag
 

@@ -25,7 +25,7 @@ Change ConfigurationPlannerCooldown::optimise(
                   env_id, state.episode_count, static_cast<int>(state.observation_history.size()));
 
   // TRIGGER 1: First boot
-  if (state.episode_count <= 2) {
+  if (state.last_change_episode_count <= -1) {
     force_replan = true;
   }
 
@@ -37,20 +37,13 @@ Change ConfigurationPlannerCooldown::optimise(
   // TRIGGER 3: Quality Violation (Exploitation)
   // We use the observation_history size as a "Grace Period".
   // Because it clears on topology changes, this ensures we let the Kalman filter settle.
-  bool in_grace_period = state.observation_history.size() < static_cast<size_t>(episode_budget_);
+  bool in_grace_period = episode_budget_ > 0 && episode_budget_ > state.episode_count - state.last_change_episode_count;
 
   if (!in_grace_period) {
-    for (const auto & spec : quality_specs) {
-      if (!state.will_satisfy(spec, 2.0)) { // The Kalman Filter explicitly predicts failure!
-
-        if (verbosity > 0) {log_quality_gap(env_id, state, spec);}
-
-        // Quarantine whatever is currently running
-        update_quarantines(state, graph, verbosity);
-
-        force_replan = true;
-        break; // One violation is enough to trigger a teardown
-      }
+    if (!state.quality_satisfied) { // The Kalman Filter explicitly predicts failure!
+      // Quarantine whatever is currently running
+      update_quarantines(state, graph, verbosity);
+      force_replan = true;
     }
   }
 
@@ -169,20 +162,6 @@ Change ConfigurationPlannerCooldown::plan_fallback(
   }
 
   return ConfigurationPlannerBase::optimise(targets, graph, matrix, protections, verbosity);
-}
-
-void ConfigurationPlannerCooldown::log_quality_gap(
-  unsigned int env_id, const EpisodeState & state,
-  const QualitySpec & qs) const
-{
-  const FilteredQuality * fq = state.get_filtered_estimate(qs.target_label);
-  if (!fq) {return;}
-
-  RCLCPP_WARN(nh_->get_logger(),
-              "[Planner | Cooldown | Env:%u | Ep:%d] Persistent failure on '%s'. Accuracy: %.2f (%.2f <= Need <= %.2f). Latency: %.1fms (Need <= %.1fms). Throughput: %.1fHz (Need >= %.1fHz).",
-              env_id, state.episode_count, qs.target_label.c_str(),
-              fq->accuracy_mean, qs.min_accuracy, qs.max_accuracy,
-              fq->latency_mean_ms, qs.max_latency_ms, fq->throughput_mean_hz, qs.min_throughput_hz);
 }
 
 }  // namespace dyknow

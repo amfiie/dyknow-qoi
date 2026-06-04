@@ -54,10 +54,6 @@ private:
     const std::vector<std::string> & protections,
     EpisodeState & state,
     unsigned int verbosity);
-
-  void log_quality_gap(
-    unsigned int env_id, const EpisodeState & state,
-    const QualitySpec & qs) const;
 };
 
 }  // namespace dyknow

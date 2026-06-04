@@ -11,6 +11,7 @@
 #include "dyknow_qoi_interfaces/msg/quality.hpp"
 #include "dyknow_qoi_interfaces/srv/add_qo_i_target.hpp"
 #include "dyknow_qoi_interfaces/srv/manage_monitor.hpp"
+#include "dyknow_qoi_interfaces/msg/episode_meta.hpp"
 #include "dyknow_qoi_manager/episode_state.hpp"
 #include "dyknow_qoi_monitor/quality_spec.hpp"
 #include "dyknow_interfaces/srv/repair.hpp"
@@ -44,8 +45,14 @@ private:
 
   void startPlanningCallback(const std::shared_ptr<dyknow_interfaces::srv::Repair::Request> req, std::shared_ptr<dyknow_interfaces::srv::Repair::Response> res);
 
+  void publish_metas(unsigned int env_id, const EpisodeState & state, bool new_topology, double cost, rclcpp::Duration duration);
+  
   void start_timer();
   void stop_timer();
+
+  void log_quality_gap(
+  unsigned int env_id, const EpisodeState & state,
+  const QualitySpec & qs) const;
 
   rclcpp::Service<dyknow_qoi_interfaces::srv::AddQoITarget>::SharedPtr add_target_extended_service_;
   rclcpp::Service<dyknow_interfaces::srv::RemoveTarget>::SharedPtr remove_target_extended_service_;
@@ -54,6 +61,8 @@ private:
 
   rclcpp::Subscription<dyknow_qoi_interfaces::msg::Quality>::SharedPtr quality_obs_sub_;
   rclcpp::TimerBase::SharedPtr repair_timer_;
+
+  rclcpp::Publisher<dyknow_qoi_interfaces::msg::EpisodeMeta>::SharedPtr episode_meta_pub_;
 
   rclcpp::Service<dyknow_interfaces::srv::Repair>::SharedPtr startPlanningService;
 

@@ -26,6 +26,10 @@ private:
   std::string filter_type_;
   cv::Ptr<cv::CLAHE> clahe_;
   int gaussian_ksize_;
+
+  int bilateral_diameter_;
+  double bilateral_sigma_color_;
+  double bilateral_sigma_space_;
 };
 
 } // namespace dyknow_qoi_experiment

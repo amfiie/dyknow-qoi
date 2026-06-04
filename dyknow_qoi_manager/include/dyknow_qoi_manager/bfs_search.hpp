@@ -19,7 +19,7 @@ class BFSSearch : public PlanSearch
 public:
   BFSSearch() = default;
 
-  Change find(
+  std::pair<dyknow::Change, dyknow::PlanNode*> find(
     const std::vector<TargetSpec> & targets,
     const ComputationGraph & graph,
     FeasibilityMatrix & matrix,

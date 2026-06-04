@@ -13,6 +13,7 @@ find_package(geometry_msgs REQUIRED)
 find_package(dyknow_interfaces REQUIRED)
 
 set(msg_files
+  "msg/EpisodeMeta.msg"
   "msg/QoITarget.msg"
   "msg/Quality.msg"
   "msg/StochasticQuality.msg"

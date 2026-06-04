@@ -37,8 +37,8 @@ struct FilteredQuality
     if (!initialised) {return false;}
 
     const double lat_upper = latency_mean_ms + sigma * std::sqrt(latency_variance);
-    const double acc_upper = accuracy_mean + sigma * std::sqrt(accuracy_variance);
-    const double acc_lower = accuracy_mean - sigma * std::sqrt(accuracy_variance);
+    const double acc_upper = std::clamp(accuracy_mean + sigma * std::sqrt(accuracy_variance), 0.0, 1.0);
+    const double acc_lower = std::clamp(accuracy_mean - sigma * std::sqrt(accuracy_variance), 0.0, 1.0);
     const double tput_lower = throughput_mean_hz - sigma * std::sqrt(throughput_variance);
 
     return lat_upper <= spec.max_latency_ms &&

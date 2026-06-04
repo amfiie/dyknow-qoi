@@ -7,6 +7,7 @@ endif()
 
 find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
+find_package(dyknow_analytics REQUIRED)
 find_package(dyknow_manager REQUIRED)
 find_package(dyknow_node REQUIRED)
 find_package(dyknow_qoi_interfaces REQUIRED)

@@ -26,6 +26,19 @@ ImageFilterSink::ImageFilterSink(const rclcpp::NodeOptions & options)
     gaussian_ksize_ = node->get_parameter("gaussian_ksize").as_int();
     if (gaussian_ksize_ % 2 == 0) gaussian_ksize_ += 1;
   }
+  else if (filter_type_ == "bilateral") {
+    node->declare_parameter<int>("bilateral_diameter", 9);
+    node->declare_parameter<double>("bilateral_sigma_color", 75.0);
+    node->declare_parameter<double>("bilateral_sigma_space", 75.0);
+    
+    bilateral_diameter_ = node->get_parameter("bilateral_diameter").as_int();
+    bilateral_sigma_color_ = node->get_parameter("bilateral_sigma_color").as_double();
+    bilateral_sigma_space_ = node->get_parameter("bilateral_sigma_space").as_double();
+  }
+  else if (filter_type_ != "none") {
+    RCLCPP_WARN(node->get_logger(), "Unknown filter type '%s'. Defaulting to no filter.", filter_type_.c_str());
+    filter_type_ = "none";
+  }
   sub_ = node->create_subscription<sensor_msgs::msg::Image>(
     1000, &ImageFilterSink::imageCallback, this);
   pub_ = node->create_publisher<sensor_msgs::msg::Image>(1000);
@@ -53,6 +66,9 @@ void ImageFilterSink::imageCallback(std::shared_ptr<sensor_msgs::msg::Image> & m
   } 
   else if (filter_type_ == "gaussian") {
     cv::GaussianBlur(frame_gray, processed_img, cv::Size(gaussian_ksize_, gaussian_ksize_), 0);
+  }
+  else if (filter_type_ == "bilateral") {
+    cv::bilateralFilter(frame_gray, processed_img, bilateral_diameter_, bilateral_sigma_color_, bilateral_sigma_space_);
   }
   else {
     processed_img = frame_gray;

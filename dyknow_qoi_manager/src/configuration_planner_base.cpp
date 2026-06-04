@@ -37,6 +37,7 @@ Change ConfigurationPlannerBase::optimise(
   EpisodeState &/*state — not used in base class*/,
   unsigned int verbosity)
 {
+
   return optimise(targets, graph, matrix, protections, verbosity);
 }
 
@@ -79,7 +80,9 @@ Change ConfigurationPlannerBase::optimise(
       return horizon_ * upkeepCost(spec);
     }
   };
-  return search_->find(targets, graph, matrix, protections, costs, nh_, verbosity);
+  std::pair<dyknow::Change, dyknow::PlanNode*> result = search_->find(targets, graph, matrix, protections, costs, nh_, verbosity);
+
+  return result.first;
 }
 
 Change ConfigurationPlannerBase::optimise(Environment * env, unsigned int verbosity)

@@ -10,6 +10,7 @@
 
 #include <rclcpp/rclcpp.hpp>
 #include "dyknow_manager/change.hpp"
+#include "dyknow_analytics/monitor.hpp"
 
 namespace dyknow
 {
@@ -364,6 +365,9 @@ Change BFSSearch::find(
   const std::vector<std::string> & protections, const CostModel & costs,
   std::shared_ptr<dyknow::Node> nh, unsigned int verbosity)
 {
+  dyknow::Monitor startMon;
+  startMon.init();
+
   int expansion_count = 0;
   std::queue<PlanNode *> bfs_queue;
   std::map<std::string, std::string> future_publisher_map;
@@ -454,13 +458,19 @@ Change BFSSearch::find(
   }
 
   Change delta;
+  PlanNode * best_root = root;
   for (auto & [port, best] : root->best_map) {
     generate_change(delta, best, create_unique_name("stream"), graph, future_publisher_map,
         future_node_map, unique_name_map, active_protections, nh, verbosity);
   }
-
   garbage_collect(delta, graph, active_protections);
-  return delta;
+
+  dyknow::Monitor endMon;
+  endMon.init();
+
+	(endMon-startMon).print();
+
+  return std::make_pair(delta, best_root);
 }
 
 }  // namespace dyknow

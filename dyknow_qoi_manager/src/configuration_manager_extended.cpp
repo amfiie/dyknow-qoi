@@ -32,6 +32,9 @@ ConfigurationManagerExtended::ConfigurationManagerExtended(std::shared_ptr<dykno
       std::bind(&ConfigurationManagerExtended::on_quality_observation, this,
       std::placeholders::_1));
 
+  episode_meta_pub_ = nh->rclcpp::Node::create_publisher<dyknow_qoi_interfaces::msg::EpisodeMeta>(
+    "/episode_meta", 10);
+
   nh->declare_parameter("horizon", 10);
   const int horizon = nh->get_parameter("horizon").as_int();
   nh->declare_parameter("planner_type", "base");
@@ -254,13 +257,28 @@ void ConfigurationManagerExtended::processRepairs()
     const auto & qspecs =
       quality_specs_.count(id) ? quality_specs_.at(id) : std::vector<QualitySpec>{};
 
-    // Plan using the quality-aware planner.
-    Change delta = quality_planner_->optimise(&env, qspecs, state, VERBOSITY);
+    for (const auto & qs : quality_specs_[id]) {
+      if (!state.will_satisfy(qs, 1.65)) { // The Kalman Filter explicitly predicts failure!
+        if (VERBOSITY > 0) {log_quality_gap(id, state, qs);}
+        state.quality_satisfied = false;
+        break; // One violation is enough to trigger a teardown
+      } else {
+        state.quality_satisfied = true;
+      }
+    }
 
+    // Plan using the quality-aware planner.
+    rclcpp::Time planning_start_time = nh->get_clock()->now();
+    Change delta = quality_planner_->optimise(&env, qspecs, state, VERBOSITY);
+    rclcpp::Duration planning_duration = nh->get_clock()->now() - planning_start_time;
+
+    bool new_topology = delta.hasTopologyChange();
     if (delta.size() > 0) {
-      if (delta.hasTopologyChange()) {
-        RCLCPP_INFO(nh->get_logger(), "Topology changed! Resetting Kalman filters for env %u", id);
-        for (const auto & qs : qspecs) {
+      if (new_topology) {
+        if (VERBOSITY > 0) {
+          RCLCPP_INFO(nh->get_logger(), "Topology changed! Resetting Kalman filters for env %u", state.env_id);
+        }
+        for (const auto & qs : quality_specs_[id]) {
           state.reset_filter(qs.target_label);
         }
         state.observation_history.clear();
@@ -274,9 +292,12 @@ void ConfigurationManagerExtended::processRepairs()
       RCLCPP_INFO(nh->get_logger(), "Applied Change: %s", delta.log().c_str());
 
       state.last_deployed_change = delta;
+      state.last_change_episode_count = state.episode_count;
 
       enqueue(std::pair<int, Change>(static_cast<int>(id), delta));
     }
+
+    publish_metas(id, state, new_topology, delta.cost, planning_duration);
 
     env.repair = false;
   }
@@ -370,6 +391,18 @@ void ConfigurationManagerExtended::startPlanningCallback(const std::shared_ptr<d
   return;
 }
 
+void ConfigurationManagerExtended::publish_metas(unsigned int env_id, const EpisodeState & state, bool new_topology, double cost, rclcpp::Duration duration)
+{
+  dyknow_qoi_interfaces::msg::EpisodeMeta meta_msg;
+  meta_msg.env_id = env_id;
+  meta_msg.episode_count = state.episode_count;
+  meta_msg.quality_satisfied = state.quality_satisfied;
+  meta_msg.new_topology = new_topology;
+  meta_msg.pipeline_cost = cost;
+  meta_msg.planning_duration_ms = duration.nanoseconds() / 1000000; // Convert nanoseconds to milliseconds
+  episode_meta_pub_->publish(meta_msg);
+}
+
 void ConfigurationManagerExtended::start_timer()
 {
   if (repair_timer_ && repair_timer_->is_canceled()) {
@@ -384,6 +417,25 @@ void ConfigurationManagerExtended::stop_timer()
     repair_timer_->cancel();
     RCLCPP_INFO(nh->get_logger(), "No active targets. Repair timer STOPPED to save CPU.");
   }
+}
+
+void ConfigurationManagerExtended::log_quality_gap(
+  unsigned int env_id, const EpisodeState & state,
+  const QualitySpec & qs) const
+{
+  const FilteredQuality * fq = state.get_filtered_estimate(qs.target_label);
+  if (!fq) {return;}
+
+  RCLCPP_WARN(nh->get_logger(),
+              "[Manager | Env:%u | Ep:%d] Persistent failure on '%s'. Accuracy: %.2f (%.2f <= Need <= %.2f). Latency: %.1fms (Need <= %.1fms). Throughput: %.1fHz (Need >= %.1fHz).",
+              env_id, state.episode_count, qs.target_label.c_str(),
+              fq->accuracy_mean, qs.min_accuracy, qs.max_accuracy,
+              fq->latency_mean_ms, qs.max_latency_ms, fq->throughput_mean_hz, qs.min_throughput_hz);
+  double acc_upper = fq->accuracy_mean + 2.0 * std::sqrt(fq->accuracy_variance);         
+  double acc_lower = fq->accuracy_mean - 2.0 * std::sqrt(fq->accuracy_variance);
+  RCLCPP_INFO(nh->get_logger(),
+              "[Manager | Env:%u | Ep:%d] Will satidfy bounds: upper accuracy: %.2f, lower accuracy: %.2f",
+              env_id, state.episode_count, acc_upper, acc_lower);
 }
 
 } // namespace dyknow

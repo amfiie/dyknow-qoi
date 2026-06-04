@@ -10,6 +10,7 @@
   <buildtool_depend>ament_cmake</buildtool_depend>
 
   <depend>rclcpp</depend>
+  <depend>dyknow_analytics</depend>
   <depend>dyknow_manager</depend>
   <depend>dyknow_node</depend>
   <depend>dyknow_qoi_interfaces</depend>

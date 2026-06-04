@@ -46,7 +46,7 @@ class MetricsLoggerNode(Node):
         self.csv_writer = csv.writer(self.csv_file)
         self.csv_writer.writerow(['Time_s', 'Accuracy', 'IoU', 'Satisfied', 'Current_Cost', 'Reconfigured'])
 
-        self.start_time = self.get_clock().now()
+        self.start_time = None
         self.is_saved = False # Guard to prevent double-saving
 
         # 3. Subscribers
@@ -71,6 +71,9 @@ class MetricsLoggerNode(Node):
         if msg.target_label != 'target_detection':
             return
             
+        if self.start_time is None:
+            self.start_time = self.get_clock().now()
+
         self.total_observations += 1
         self.latest_accuracy = msg.accuracy_mean if not np.isnan(msg.accuracy_mean) else 0.0
         self.accuracy_samples.append(self.latest_accuracy)
@@ -113,29 +116,30 @@ class MetricsLoggerNode(Node):
                 self.unnecessary_reconfigs += 1
 
     def timer_callback(self):
-        elapsed_s = (self.get_clock().now() - self.start_time).nanoseconds / 1e9
-        
-        self.cost_samples.append(self.current_cost)
-        
-        self.csv_writer.writerow([
-            round(elapsed_s, 2), 
-            round(self.latest_accuracy, 3),
-            round(self.latest_iou, 3),
-            1 if self.is_satisfied else 0, 
-            self.current_cost, 
-            1 if self.reconfig_flag_this_second else 0
-        ])
-        self.reconfig_flag_this_second = False
+        if self.start_time is not None:
+            elapsed_s = (self.get_clock().now() - self.start_time).nanoseconds / 1e9
+            
+            self.cost_samples.append(self.current_cost)
+            
+            self.csv_writer.writerow([
+                round(elapsed_s, 2), 
+                round(self.latest_accuracy, 3),
+                round(self.latest_iou, 3),
+                1 if self.is_satisfied else 0, 
+                self.current_cost, 
+                1 if self.reconfig_flag_this_second else 0
+            ])
+            self.reconfig_flag_this_second = False
 
-        # --- NEW: Auto-Shutdown Logic ---
-        if elapsed_s >= 92.0:
-            self.get_logger().info("Experiment completed (92 seconds). Auto-terminating system...")
-            if not self.is_saved:
-                self.save_summary()
-                self.csv_file.close()
-                self.is_saved = True
-            # Kills this python process safely
-            sys.exit(0)
+            # --- NEW: Auto-Shutdown Logic ---
+            if elapsed_s >= 90.0:
+                self.get_logger().info("Experiment completed (90 seconds). Auto-terminating system...")
+                if not self.is_saved:
+                    self.save_summary()
+                    self.csv_file.close()
+                    self.is_saved = True
+                # Kills this python process safely
+                sys.exit(0)
 
     def save_summary(self):
         qsr = (self.satisfied_observations / self.total_observations) if self.total_observations > 0 else 0.0

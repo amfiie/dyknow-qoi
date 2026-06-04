@@ -78,7 +78,7 @@ void SiftMatcherSink::imageCallback(std::shared_ptr<sensor_msgs::msg::Image> & m
   dyknow_qoi_interfaces::msg::TargetDetection detection_msg;
   detection_msg.header = msg->header;
   detection_msg.header.frame_id = "camera_frame"; 
-  detection_msg.target_label = "aruco_marker";
+  detection_msg.target_label = "target_detection";
   detection_msg.good_match_count = static_cast<int>(good_matches.size());
   detection_msg.inlier_count = 0;
   detection_msg.is_detected = false;

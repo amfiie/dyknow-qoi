@@ -35,50 +35,62 @@ rclcpp::node_interfaces::NodeBaseInterface::SharedPtr CameraSource::get_node_bas
 
 void CameraSource::timerCallback()
 {
-    // 1. Initialize the start time on the very first frame
+    // Initialize the start time on the very first frame
     if (first_frame_) {
         start_time_ = node->now();
         first_frame_ = false;
-        RCLCPP_INFO(node->get_logger(), "Starting 90-second Alpha-Fade Scenario!");
+        RCLCPP_INFO(node->get_logger(), "Starting 120-second Complete Environmental Scenario!");
     }
 
-    // 2. Calculate elapsed time and loop it every 90 seconds
+    // Calculate elapsed time and loop it every 120 seconds
     double elapsed_seconds = (node->now() - start_time_).seconds();
-    double cycle_time = std::fmod(elapsed_seconds, 90.0);
+    double cycle_time = std::fmod(elapsed_seconds, 120.0);
 
     double alpha = 1.0;
+    double noise_stddev = 0.0;
 
-    // 3. The Transition Logic
-    if (cycle_time < 27.0) {
-        // Phase 1: Stable Daylight
+    // The Transition Logic
+    if (cycle_time < 20.0) {
+        // Phase 1: Stable Daylight (Target; Cheapest / No Filter)
         alpha = 1.0;
-    } 
+        noise_stddev = 0.0;
+    }
     else if (cycle_time < 30.0) {
-        // Transition 1: Fast fade down (1.0 to 0.2 over 3 seconds)
-        double progress = (cycle_time - 27.0) / 3.0; // Goes from 0.0 to 1.0
+        // Transition 1: Auto-ISO kicks in, adding noise and shadows
+        double progress = (cycle_time - 20.0) / 10.0; // Goes from 0.0 to 1.0
         alpha = 1.0 - (progress * 0.8);
+        noise_stddev = progress * 15.0; // Ramps noise standard deviation to 40
     } 
-    else if (cycle_time < 57.0) {
-        // Phase 2: Stable Darkness
+    else if (cycle_time < 50.0) {
+        // Phase 2: Shadows + Heavy Noise (Target; Bilateral / Gaussian)
         alpha = 0.2;
-    } 
+        noise_stddev = 15.0;
+    }
     else if (cycle_time < 60.0) {
-        // Transition 2: Fast fade up (0.2 to 1.0 over 3 seconds)
-        double progress = (cycle_time - 57.0) / 3.0; // Goes from 0.0 to 1.0
+        // Transition 2: Back into daylight (Noise fades, light returns)
+        double progress = (cycle_time - 50.0) / 10.0;
         alpha = 0.2 + (progress * 0.8);
-    } 
-    else {
-        // Phase 3: Stable Daylight
+        noise_stddev = 15.0 * (1.0 - progress);
+    } else {
+        // Phase 3: Stable Daylight Recovery (Target: Returns to Cheapest Filter)
         alpha = 1.0;
+        noise_stddev = 0.0;
     }
 
-    cv::Mat scaled;
-    cv::convertScaleAbs(frame_, scaled, alpha, 0);
+    cv::Mat processed_frame;
+
+    cv::convertScaleAbs(frame_, processed_frame, alpha, 0);
+
+    if (noise_stddev > 0.1) {
+        cv::Mat noise(processed_frame.size(), processed_frame.type());
+        cv::randn(noise, cv::Scalar::all(0), cv::Scalar::all(noise_stddev));
+        cv::add(processed_frame, noise, processed_frame, cv::noArray(), processed_frame.type());
+    }
 
     std_msgs::msg::Header header;
     header.stamp = this->node->get_clock()->now();
     header.frame_id = "camera_source";
-    sensor_msgs::msg::Image::SharedPtr msg = cv_bridge::CvImage(header, "bgr8", scaled).toImageMsg();
+    sensor_msgs::msg::Image::SharedPtr msg = cv_bridge::CvImage(header, "bgr8", processed_frame).toImageMsg();
 
     // Publish the image message
     pub_.publish(*msg);
