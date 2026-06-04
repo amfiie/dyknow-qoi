@@ -357,12 +357,31 @@ void garbage_collect(
   }
 }
 
+void calculate_telemetry_costs(const PlanNode* node, double& labour, double& upkeep) {
+  if (!node || node->is_future()) return; // Prevent double-counting deduplicated branches
+
+  if (node->type.type == NODE) {
+      // NODE = New Component. We pay the one-time Labour cost NOW, and start paying its Upkeep.
+      labour += node->type.cost;   
+      upkeep += node->type.upkeep; 
+  } else if (node->type.type == COMPUNIT) {
+      // COMPUNIT = Existing Component. No Labour cost, just ongoing Upkeep.
+      upkeep += node->type.upkeep; 
+  }
+
+  // Recurse down the tree
+  for (const auto & [port, child] : node->best_map) {
+      calculate_telemetry_costs(child, labour, upkeep);
+  }
+}
+
 }  // namespace (anonymous)
 
 Change BFSSearch::find(
   const std::vector<TargetSpec> & targets, const ComputationGraph & graph,
   FeasibilityMatrix & matrix,
   const std::vector<std::string> & protections, const CostModel & costs,
+  PipelineCost & pipeline_cost,
   std::shared_ptr<dyknow::Node> nh, unsigned int verbosity)
 {
   dyknow::Monitor startMon;
@@ -458,7 +477,8 @@ Change BFSSearch::find(
   }
 
   Change delta;
-  PlanNode * best_root = root;
+  calculate_telemetry_costs(root, pipeline_cost.one_time_labour, pipeline_cost.ongoing_upkeep);
+
   for (auto & [port, best] : root->best_map) {
     generate_change(delta, best, create_unique_name("stream"), graph, future_publisher_map,
         future_node_map, unique_name_map, active_protections, nh, verbosity);
@@ -470,7 +490,7 @@ Change BFSSearch::find(
 
 	(endMon-startMon).print();
 
-  return std::make_pair(delta, best_root);
+  return delta;
 }
 
 }  // namespace dyknow

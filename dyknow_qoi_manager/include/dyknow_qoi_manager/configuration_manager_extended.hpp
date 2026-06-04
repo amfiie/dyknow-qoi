@@ -45,7 +45,7 @@ private:
 
   void startPlanningCallback(const std::shared_ptr<dyknow_interfaces::srv::Repair::Request> req, std::shared_ptr<dyknow_interfaces::srv::Repair::Response> res);
 
-  void publish_metas(unsigned int env_id, const EpisodeState & state, bool new_topology, double cost, rclcpp::Duration duration);
+  void publish_metas(unsigned int env_id, const EpisodeState & state, bool new_topology, rclcpp::Duration duration);
   
   void start_timer();
   void stop_timer();

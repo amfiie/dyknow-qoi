@@ -19,12 +19,13 @@ class BFSSearch : public PlanSearch
 public:
   BFSSearch() = default;
 
-  std::pair<dyknow::Change, dyknow::PlanNode*> find(
+  dyknow::Change find(
     const std::vector<TargetSpec> & targets,
     const ComputationGraph & graph,
     FeasibilityMatrix & matrix,
     const std::vector<std::string> & protections,
     const CostModel & costs,
+    PipelineCost & pipeline_cost,
     std::shared_ptr<dyknow::Node> nh,
     unsigned int verbosity = 0) override;
 

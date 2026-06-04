@@ -2,5 +2,6 @@ uint32 env_id
 int32 episode_count
 bool quality_satisfied
 bool new_topology
-float64 pipeline_cost
+float64 labour_cost
+float64 upkeep_cost
 float64 planning_duration_ms

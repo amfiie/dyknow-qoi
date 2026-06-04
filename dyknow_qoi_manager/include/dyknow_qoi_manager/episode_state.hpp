@@ -10,6 +10,7 @@
 #include <algorithm>
 
 #include "dyknow_manager/change.hpp"
+#include "dyknow_qoi_manager/plan_search.hpp"
 #include "dyknow_qoi_monitor/quality_filter.hpp"
 #include "dyknow_qoi_monitor/quality_spec.hpp"
 
@@ -75,7 +76,7 @@ struct EpisodeState
   // ── Last episode result ────────────────────────────────────────────────────
   Change last_deployed_change;
   bool quality_satisfied = false;
-
+  PipelineCost current_pipeline_cost;
   int last_change_episode_count = -1;
   double cumulative_reward = 0.0;
   bool last_episode_satisfied = true; // Legacy fallback flag

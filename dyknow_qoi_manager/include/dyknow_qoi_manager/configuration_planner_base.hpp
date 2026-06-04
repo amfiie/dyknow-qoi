@@ -46,9 +46,10 @@ public:
   Change optimise(
     std::vector<TargetSpec> targets, ComputationGraph graph,
     FeasibilityMatrix matrix, std::vector<std::string> protections,
+    EpisodeState & state,
     unsigned int verbosity = 0);
 
-  Change optimise(Environment * env, unsigned int verbosity = 0);
+  Change optimise(Environment * env, EpisodeState & state, unsigned int verbosity = 0);
 
   // virtual void handle_violation(TFId id, int current_episode);
   // virtual void evaluate_restoration(int current_episode);

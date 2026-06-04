@@ -297,7 +297,7 @@ void ConfigurationManagerExtended::processRepairs()
       enqueue(std::pair<int, Change>(static_cast<int>(id), delta));
     }
 
-    publish_metas(id, state, new_topology, delta.cost, planning_duration);
+    publish_metas(id, state, new_topology, planning_duration);
 
     env.repair = false;
   }
@@ -391,14 +391,15 @@ void ConfigurationManagerExtended::startPlanningCallback(const std::shared_ptr<d
   return;
 }
 
-void ConfigurationManagerExtended::publish_metas(unsigned int env_id, const EpisodeState & state, bool new_topology, double cost, rclcpp::Duration duration)
+void ConfigurationManagerExtended::publish_metas(unsigned int env_id, const EpisodeState & state, bool new_topology, rclcpp::Duration duration)
 {
   dyknow_qoi_interfaces::msg::EpisodeMeta meta_msg;
   meta_msg.env_id = env_id;
   meta_msg.episode_count = state.episode_count;
   meta_msg.quality_satisfied = state.quality_satisfied;
   meta_msg.new_topology = new_topology;
-  meta_msg.pipeline_cost = cost;
+  meta_msg.labour_cost = state.current_pipeline_cost.one_time_labour;
+  meta_msg.upkeep_cost = state.current_pipeline_cost.ongoing_upkeep;
   meta_msg.planning_duration_ms = duration.nanoseconds() / 1000000; // Convert nanoseconds to milliseconds
   episode_meta_pub_->publish(meta_msg);
 }

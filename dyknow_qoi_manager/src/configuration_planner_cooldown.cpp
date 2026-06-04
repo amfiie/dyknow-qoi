@@ -49,6 +49,7 @@ Change ConfigurationPlannerCooldown::optimise(
 
   // If no triggers were hit, the system is mathematically stable. Do nothing.
   if (!force_replan) {
+    state.current_pipeline_cost.one_time_labour = 0.0;
     if (verbosity > 0) {
       RCLCPP_INFO(nh_->get_logger(),
           "[Planner | Cooldown | Env:%u | Ep:%d] Pipeline stable (Grace: %s). Skipping.",
@@ -127,7 +128,7 @@ bool ConfigurationPlannerCooldown::update_quarantines(
 Change ConfigurationPlannerCooldown::plan_with_quarantines(
   const std::vector<TargetSpec> & targets, const ComputationGraph & graph,
   const FeasibilityMatrix & /*matrix*/, const std::vector<std::string> & protections,
-  const EpisodeState & state, unsigned int verbosity)
+  EpisodeState & state, unsigned int verbosity)
 {
   if (state.degradation_overlay_.empty()) {return Change{};}
 
@@ -136,7 +137,7 @@ Change ConfigurationPlannerCooldown::plan_with_quarantines(
 
   FeasibilityMatrix filtered_matrix(filtered_graph.transformations);
   Change best_change = ConfigurationPlannerBase::optimise(
-    targets, filtered_graph, filtered_matrix, protections, verbosity);
+    targets, filtered_graph, filtered_matrix, protections, state, verbosity);
 
   if (best_change.size() > 0 && verbosity > 0) {
     RCLCPP_INFO(nh_->get_logger(),
@@ -161,7 +162,7 @@ Change ConfigurationPlannerCooldown::plan_fallback(
     state.degradation_overlay_.clear();
   }
 
-  return ConfigurationPlannerBase::optimise(targets, graph, matrix, protections, verbosity);
+  return ConfigurationPlannerBase::optimise(targets, graph, matrix, protections, state, verbosity);
 }
 
 }  // namespace dyknow

@@ -3,7 +3,6 @@
 #include <functional>
 #include <memory>
 #include <vector>
-#include <utility>
 
 #include "dyknow_manager/change.hpp"
 #include "dyknow_manager/environment.hpp"
@@ -14,6 +13,11 @@
 
 namespace dyknow
 {
+
+struct PipelineCost {
+  double one_time_labour = 0.0; // The "Spawn" penalty
+  double ongoing_upkeep = 0.0;  // The "Reuse" / Execution cost
+};
 
 /// Encapsulates the de Leng cost formula (§7.3 Def 7.18) for a single planning call.
 ///
@@ -38,12 +42,13 @@ public:
   /// Returns an empty Change if no feasible plan exists.
   ///
   /// @param matrix  Non-const: FeasibilityMatrix::getValid() / decode() are non-const methods.
-  virtual std::pair<dyknow::Change, dyknow::PlanNode*> find(
+  virtual dyknow::Change find(
     const std::vector<TargetSpec> & targets,
     const ComputationGraph & graph,
     FeasibilityMatrix & matrix,
     const std::vector<std::string> & protections,
     const CostModel & costs,
+    PipelineCost & pipeline_cost,
     std::shared_ptr<dyknow::Node> nh,
     unsigned int verbosity = 0) = 0;
 };

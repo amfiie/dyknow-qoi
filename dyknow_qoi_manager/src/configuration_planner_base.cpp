@@ -3,6 +3,7 @@
 #include <memory>
 
 #include "dyknow_qoi_manager/bfs_search.hpp"
+#include "dyknow_qoi_manager/plan_search.hpp"
 
 namespace dyknow
 {
@@ -34,11 +35,11 @@ Change ConfigurationPlannerBase::optimise(
   ComputationGraph graph,
   FeasibilityMatrix matrix,
   std::vector<std::string> protections,
-  EpisodeState &/*state — not used in base class*/,
+  EpisodeState & state,
   unsigned int verbosity)
 {
 
-  return optimise(targets, graph, matrix, protections, verbosity);
+  return optimise(targets, graph, matrix, protections, state, verbosity);
 }
 
 Change ConfigurationPlannerBase::optimise(
@@ -59,6 +60,7 @@ Change ConfigurationPlannerBase::optimise(
   ComputationGraph graph,
   FeasibilityMatrix matrix,
   std::vector<std::string> protections,
+  EpisodeState & state,
   unsigned int verbosity)
 {
   // Build the de Leng cost model (§7.3 Def 7.18):
@@ -80,16 +82,21 @@ Change ConfigurationPlannerBase::optimise(
       return horizon_ * upkeepCost(spec);
     }
   };
-  std::pair<dyknow::Change, dyknow::PlanNode*> result = search_->find(targets, graph, matrix, protections, costs, nh_, verbosity);
 
-  return result.first;
+  PipelineCost pipeline_cost;
+  Change delta = search_->find(targets, graph, matrix, protections, costs, pipeline_cost, nh_, verbosity);
+
+  // Cache the steady-state pipeline cost for this and future episodes!
+  state.current_pipeline_cost = pipeline_cost;
+
+  return delta;
 }
 
-Change ConfigurationPlannerBase::optimise(Environment * env, unsigned int verbosity)
+Change ConfigurationPlannerBase::optimise(Environment * env, EpisodeState & state, unsigned int verbosity)
 {
   return optimise(
     env->getTargets(), env->getComputationGraph(),
-    env->getMatrix(), env->getProtections(), verbosity);
+    env->getMatrix(), env->getProtections(), state, verbosity);
 }
 
 }  // namespace dyknow

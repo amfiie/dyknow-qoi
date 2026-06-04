@@ -43,7 +43,7 @@ private:
     const ComputationGraph & graph,
     const FeasibilityMatrix & matrix,
     const std::vector<std::string> & protections,
-    const EpisodeState & state,
+    EpisodeState & state,
     unsigned int verbosity);
 
   // Strategy B: Clears the quarantine and runs a best-effort unfiltered search.
