@@ -1,0 +1,11 @@
+{
+    "Total_Episodes_Tracked": 70,
+    "Total_Reconfigs": 5,
+    "QSR_Quality_Satisfaction_Rate": 0.8429,
+    "URR_Unnecessary_Reconfig_Rate": 0.4,
+    "MTTR_Mean_Time_To_Recovery_s": 4.2503,
+    "Tplan_Mean_Planning_Duration_ms": 0.042254,
+    "C_Mean_Pipeline_Cost": 1.29,
+    "IoU_Mean": 0.76,
+    "Acc_Mean": 0.74
+}
