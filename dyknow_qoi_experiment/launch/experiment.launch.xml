@@ -3,6 +3,8 @@
     <arg name="planner_type" default="cooldown" />
     <arg name="episode_budget" default="3" />
     <arg name="cooldown_period" default="40" />
+    <arg name="headless" default="false" description="Disable OpenCV UI for faster automated testing"/>
+    <arg name="python_file" default="experiment.launch.py" description="Which python configuration to load"/>
 
     <node pkg="rclcpp_components" exec="component_container" name="ComponentManager" output="screen"/>
     
@@ -18,11 +20,11 @@
         <composable_node pkg="dyknow_qoi_monitor" plugin="dyknow::MonitorNode" name="qoi_monitor_node" />
     </load_composable_node>
 
-    <node pkg="dyknow_qoi_experiment" exec="detection_visualiser_node.py" name="detection_visualiser_node" output="screen"/>
+    <node pkg="dyknow_qoi_experiment" exec="detection_visualiser_node.py" name="detection_visualiser_node" unless="$(var headless)"/>
 
     <node pkg="dyknow_qoi_experiment" exec="metrics_logger_node.py" name="metrics_logger" output="screen" on_exit="shutdown">
         <param name="run_folder" value="$(var run_name)"/>
     </node>
 
-    <include file="$(find-pkg-share dyknow_qoi_experiment)/launch/experiment.launch.py"/>
+    <include file="$(find-pkg-share dyknow_qoi_experiment)/launch/$(var python_file)"/>
 </launch>

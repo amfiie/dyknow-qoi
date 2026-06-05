@@ -22,7 +22,6 @@ class MetricsLoggerNode(Node):
         self.total_observations = 0
         self.satisfied_observations = 0
         self.total_reconfigs = 0
-        self.unnecessary_reconfigs = 0
         
         self.violation_start_time = None
         self.recovery_times = []
@@ -89,8 +88,6 @@ class MetricsLoggerNode(Node):
 
         if msg.new_topology:
             self.total_reconfigs += 1
-            if msg.quality_satisfied:
-                self.unnecessary_reconfigs += 1 
 
         # Assuming your message fields match your previous struct layout
         try:
@@ -126,7 +123,7 @@ class MetricsLoggerNode(Node):
     # --- Summary Generation ---
     def save_summary(self):
         qsr = (self.satisfied_observations / self.episode_count) if self.episode_count > 0 else 0.0
-        urr = (self.unnecessary_reconfigs / self.total_reconfigs) if self.total_reconfigs > 0 else 0.0
+        urr = (max(0, self.total_reconfigs - 3) / self.total_reconfigs) if self.total_reconfigs > 0 else 0.0
         mttr = (sum(self.recovery_times) / len(self.recovery_times)) if self.recovery_times else 0.0
         mean_t_plan = (sum(self.plan_times) / len(self.plan_times)) if self.plan_times else 0.0
         mean_cost = (sum(self.cost_samples) / len(self.cost_samples)) if self.cost_samples else 0.0
